@@ -3,6 +3,8 @@
 - `index.html` (~2100 linhas): marcacao, Tailwind config e scripts inline (modulo financeiro `FIN`, protecoes de dominio/iframe, log de acesso local).
 - `app.js` (~515 linhas compactadas): estado, Firebase Auth, importacao XLSX, filtros, graficos, prazos, e-mail. Define `firebaseConfig` e `switchTab`, usados pelo script inline financeiro.
 - `fin-core.js`: regras puras do financeiro (plano de contas real, tipo pela conta, sinal, saldo corrente Fluxo de Caixa Mensal e Conta Garantida), testadas em Node. Para mudar uma conta, edite `FIN_PLANO`.
+- `pauta-core.js`: regras puras da Pauta de Audiencias (listas, validacao, filtros, janelas, grade do mes), testadas em Node.
+- `pauta.js`: tela da Pauta (abas `pau-*`, formulario, Firestore). Carrega depois do script inline: reaproveita `finInitFirebase`/`FIN` e embrulha `switchTab`.
 - `style.css`: estilos complementares ao Tailwind.
 - Dados: planilha importada em `localStorage` (`juridico_data_v10`); financeiro em Firestore.
 - Deploy: Netlify (`publish="."`), cache `no-cache` em `_headers`.
@@ -33,3 +35,6 @@ Os lançamentos de Parceria Jurídica (2.02.001) e Honorários Fixos (2.02.002) 
 As decisões de fusão (juntar em / caixinhas) ficam em `localStorage` (`fin-fusoes-v1`) e são reaplicadas nos próximos vínculos; "não fundir" também é lembrado.
 
 Após gravar, a aba Importar planilha lista os imports do ano carregado (`importId`) com "Remover import" (`finRemoverLote`): apaga só os lançamentos do lote, em batches de 400; parceiros criados no import permanecem. Depende de as regras do Firestore permitirem `delete` em `lancamentos`.
+
+## Pauta de Audiencias
+Colecao `audiencias` no Firestore, um documento por audiencia: `processo, reclamante, reclamada, vara, uf, data (AAAA-MM-DD), hora (HH:MM), tipo, modalidade, local, status, advogado, prioridade, obs, criadoPor, atualizadoPor, atualizadoEm`. Listas de advogados, varas e empresas ficam em `pauta-core.js` (sugestao; o campo aceita texto livre). **As regras do Firestore precisam liberar leitura e escrita (create/update/delete) em `audiencias` para usuarios autenticados.** Teste de interface: `scripts/pauta-ui.mjs` (incluido em `npm run test:ui`).

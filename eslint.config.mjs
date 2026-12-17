@@ -6,7 +6,7 @@ import globals from "globals";
 export default [
   js.configs.recommended,
   {
-    files: ["app.js", "fin-core.js"],
+    files: ["app.js", "fin-core.js", "pauta-core.js", "pauta.js"],
     languageOptions: {
       sourceType: "script",
       globals: {
@@ -31,7 +31,7 @@ export default [
   },
   {
     // page.evaluate() roda no navegador, entao enxerga estes globais.
-    files: ["scripts/fin-ui.mjs"],
+    files: ["scripts/fin-ui.mjs", "scripts/pauta-ui.mjs"],
     languageOptions: {
       globals: {
         ...globals.node,
@@ -53,6 +53,8 @@ export default [
         finVinculoGravar: "readonly",
         FIN_CATEGORIAS_PARCERIA: "readonly",
         FIN: "readonly",
+        goToStep2: "readonly",
+        pauIsoData: "readonly",
       },
     },
   },
