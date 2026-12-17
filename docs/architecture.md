@@ -38,3 +38,13 @@ Após gravar, a aba Importar planilha lista os imports do ano carregado (`import
 
 ## Pauta de Audiencias
 Colecao `audiencias` no Firestore, um documento por audiencia: `processo, reclamante, reclamada, vara, uf, data (AAAA-MM-DD), hora (HH:MM), tipo, modalidade, local, status, advogado, prioridade, obs, criadoPor, atualizadoPor, atualizadoEm`. Listas de advogados, varas e empresas ficam em `pauta-core.js` (sugestao; o campo aceita texto livre). **Regras do Firestore:** arquivo completo em `docs/firestore.rules` (copia do console, com o bloco `audiencias`). Acesso exige `"pauta"` em `modulos` do documento `/usuarios/{uid}`, como `"financeiro"` no financeiro. Testes das regras no emulador: `scripts/rules.emu.mjs` (`npm run test:rules`, configurado em `firebase.json`). Limites de tamanho de texto em `PAU_MAX` (`pauta-core.js`) iguais aos de `pauValida` nas regras. Teste de interface: `scripts/pauta-ui.mjs` (incluido em `npm run test:ui`).
+
+### Pauta: importacao da planilha semanal
+`pauImportarPlanilha` (`pauta-core.js`) le o layout da pauta do escritorio: cada aba e uma semana; cada dia tem o cabecalho "Nº Processo | Vara | horário | Empresa | Data | Tipo | Advogado" e as colunas seguintes, sem titulo, trazem anotacoes. Conversoes:
+- Tipo e modalidade vem de textos como "U N A (telepresencial)", com erros de digitacao comuns tolerados ("Incial", "Unstrução"). "Híbrida" vira presencial e vai para as observacoes.
+- "(relevante)" e "(estratégico)" na empresa viram prioridade.
+- A UF sai da regiao do TRT no numero CNJ (so onde a regiao tem uma UF).
+- Na coluna Advogado ou nas anotacoes: "Conciliado"/"acordo" marcam realizada; "Cancelada"/"Dispensado"/"Arquivado" marcam cancelada; uma data nova ou "REDESIGNADA" marca adiada. O texto vai para as observacoes; a audiencia da nova data nao e criada.
+- "ok" e ignorado.
+
+Linhas sem data, sem horario, com tipo nao reconhecido ("sentença", "Audiência") ou repetidas sao listadas na previa e nao gravadas. Ja existente = mesmo processo, data e hora (`pauChave`): reimportar o mesmo arquivo nao duplica. Grava em lotes de 400 (`pauImportarGravar`).

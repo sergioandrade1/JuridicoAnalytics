@@ -3,11 +3,11 @@
 // porque reaproveita o Firebase do financeiro (finInitFirebase/FIN) e o hub.
 /* global FIN, finInitFirebase, switchTab:writable, loginSuccess, rawData:writable, _hubUser, sanitize, jsArg,
    PAU_TIPOS, PAU_STATUS, PAU_MODALIDADES, PAU_PRIORIDADES, PAU_ADVOGADOS, PAU_VARAS, PAU_EMPRESAS,
-   pauIsoData, pauValidar, pauFiltrar, pauJanelas, pauResumo, pauGradeMes */
+   pauIsoData, pauValidar, pauFiltrar, pauJanelas, pauResumo, pauGradeMes, pauImportarPlanilha, pauChave */
 /* exported hubAbrirPauta, pauCarregar, pauNova, pauEditar, pauFechar, pauSalvar, pauExcluir, pauSetStatus,
-   pauJanela, pauMes, pauRender */
+   pauJanela, pauMes, pauRender, pauImportarArquivo, pauImportarAbas, pauImportarGravar, pauImportarFechar */
 
-const PAU = { lista: [], janela: 'prox7', mes: null, editId: null, carregado: false };
+const PAU = { lista: [], janela: 'prox7', mes: null, editId: null, carregado: false, importar: null };
 const PAU_COR_STATUS = { agendada: 'bg-sky-100 text-sky-700', realizada: 'bg-emerald-100 text-emerald-700', adiada: 'bg-amber-100 text-amber-700', cancelada: 'bg-slate-200 text-slate-500' };
 const PAU_COR_PRIOR = { normal: '', relevante: 'border-l-4 border-amber-400', estrategico: 'border-l-4 border-red-500' };
 
@@ -233,6 +233,90 @@ async function pauSetStatus(id, status) {
         alert('Erro ao atualizar status: ' + e.message);
     }
     pauRender();
+}
+
+// ---------- importacao da planilha semanal ----------
+// Le o Excel no navegador, mostra a previa e so grava ao confirmar.
+function pauImportarArquivo(input) {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        try {
+            const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+            pauImportarAbas(wb.SheetNames.map(nome => ({
+                nome, linhas: XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, raw: true, defval: '' }),
+            })), file.name);
+        } catch (e) {
+            alert('Não foi possível ler o arquivo: ' + e.message);
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+async function pauImportarAbas(abas, arquivo) {
+    if (!PAU.carregado) await pauCarregar();
+    if (!PAU.carregado) return;
+    const r = pauImportarPlanilha(abas);
+    const existentes = new Set(PAU.lista.map(pauChave));
+    const novas = r.audiencias.filter(h => !existentes.has(pauChave(h)));
+    PAU.importar = { novas, jaExistem: r.audiencias.length - novas.length, rejeitadas: r.rejeitadas, arquivo: arquivo || '' };
+    pauImportarRender();
+    pauEl('pau-import-modal').classList.remove('hidden');
+}
+
+function pauImportarRender() {
+    const { novas, jaExistem, rejeitadas, arquivo } = PAU.importar;
+    const porStatus = {};
+    novas.forEach(h => { porStatus[h.status] = (porStatus[h.status] || 0) + 1; });
+    const datas = novas.map(h => h.data).sort();
+    let html = `<p class="text-sm text-slate-600 dark:text-slate-300"><b>${sanitize(arquivo)}</b></p>
+<ul class="text-sm mt-2 space-y-1 text-slate-700 dark:text-slate-200">
+<li><b>${novas.length}</b> audiências novas${datas.length ? ` (${pauDataBr(datas[0])} a ${pauDataBr(datas[datas.length - 1])})` : ''}: ${Object.entries(porStatus).map(([k, v]) => v + ' ' + sanitize(PAU_STATUS[k]).toLowerCase()).join(', ')}</li>
+<li><b>${jaExistem}</b> já estão no sistema (mesmo processo, data e hora) e serão ignoradas</li>
+<li><b>${rejeitadas.length}</b> linhas não reconhecidas, cadastre à mão se precisar</li></ul>`;
+    if (rejeitadas.length) {
+        html += '<div class="mt-3 max-h-48 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-lg"><table class="w-full text-xs"><thead class="bg-slate-50 dark:bg-slate-700"><tr><th class="p-1 text-left">Aba / linha</th><th class="p-1 text-left">Motivo</th><th class="p-1 text-left">Conteúdo</th></tr></thead><tbody>'
+            + rejeitadas.map(x => `<tr class="border-t border-slate-100 dark:border-slate-700"><td class="p-1 whitespace-nowrap">${sanitize(x.aba)} / ${x.linha}</td><td class="p-1">${sanitize(x.motivo)}</td><td class="p-1 text-slate-500">${sanitize(x.texto)}</td></tr>`).join('')
+            + '</tbody></table></div>';
+    }
+    pauEl('pau-import-resumo').innerHTML = html;
+    pauEl('pau-import-msg').innerHTML = '';
+    pauEl('pau-import-gravar').disabled = !novas.length;
+}
+
+function pauImportarFechar() {
+    pauEl('pau-import-modal').classList.add('hidden');
+    PAU.importar = null;
+}
+
+async function pauImportarGravar() {
+    if (!PAU.importar || !PAU.importar.novas.length || !pauPronto()) return;
+    const btn = pauEl('pau-import-gravar');
+    btn.disabled = true;
+    const email = FIN.auth.currentUser.email || '';
+    const col = FIN.db.collection('audiencias');
+    const novas = PAU.importar.novas;
+    let gravadas = 0;
+    try {
+        for (let i = 0; i < novas.length; i += 400) {
+            const lote = FIN.db.batch();
+            novas.slice(i, i + 400).forEach(h => lote.set(col.doc(), Object.assign({}, h, {
+                criadoPor: email, atualizadoPor: email, atualizadoEm: firebase.firestore.FieldValue.serverTimestamp(),
+            })));
+            await lote.commit();
+            gravadas = Math.min(i + 400, novas.length);
+            pauEl('pau-import-msg').innerText = 'Gravadas ' + gravadas + ' de ' + novas.length + '...';
+        }
+        pauImportarFechar();
+        await pauCarregar();
+        alert(gravadas + ' audiências importadas.');
+    } catch (e) {
+        pauEl('pau-import-msg').innerText = 'Erro depois de ' + gravadas + ' gravadas: ' + e.message + '. Importe de novo: as já gravadas serão ignoradas.';
+        btn.disabled = false;
+        await pauCarregar();
+    }
 }
 
 document.addEventListener('DOMContentLoaded', pauPreencherOpcoes);

@@ -55,6 +55,8 @@ export default [
         FIN: "readonly",
         goToStep2: "readonly",
         pauIsoData: "readonly",
+        pauImportarAbas: "readonly",
+        pauImportarFechar: "readonly",
       },
     },
   },

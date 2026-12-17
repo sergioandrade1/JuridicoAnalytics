@@ -103,6 +103,150 @@ function pauGradeMes(ano, mes) {
     return semanas;
 }
 
+// ---------- importacao da planilha semanal do escritorio ----------
+// Layout: cada aba e uma semana; cada dia tem um cabecalho "Nº Processo | Vara |
+// horário | Empresa | Data | Tipo | Advogado" seguido das audiencias. As colunas
+// depois de Advogado (sem titulo) trazem anotacoes: ok, Conciliado, redesignacao...
+
+// Regiao do TRT (numero CNJ ...5.RR...) -> UF, so onde a regiao tem uma UF.
+const PAU_TRT_UF = { '01': 'RJ', '02': 'SP', '03': 'MG', '04': 'RS', '05': 'BA', '06': 'PE', '07': 'CE', '09': 'PR', '12': 'SC', '13': 'PB', '15': 'SP', '16': 'MA', '17': 'ES', '18': 'GO', '19': 'AL', '20': 'SE', '21': 'RN', '22': 'PI', '23': 'MT', '24': 'MS' };
+
+function pauSemAcento(t) {
+    return String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+// Serial do Excel (dias desde 1899-12-30) -> 'AAAA-MM-DD' e 'HH:MM'.
+function pauSerialData(n) {
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 864e5);
+    const p = (x) => String(x).padStart(2, '0');
+    return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate());
+}
+function pauSerialHora(n) {
+    const min = Math.round((n - Math.floor(n)) * 1440) % 1440;
+    return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+}
+
+function pauLerData(v) {
+    if (typeof v === 'number' && v > 20000) return pauSerialData(v);
+    const m = String(v).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+    return '';
+}
+
+// Hora: fracao do dia, ou texto "9:15", "08:37", "9:15 (REC 9:10)" (o resto vira obs).
+function pauLerHora(v) {
+    if (typeof v === 'number') return { hora: pauSerialHora(v), resto: '' };
+    const t = String(v).trim();
+    const m = t.match(/(\d{1,2})[:h](\d{2})/);
+    if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return { hora: '', resto: t };
+    return { hora: m[1].padStart(2, '0') + ':' + m[2], resto: t.replace(m[0], '').replace(/^[\s-]+|[\s-]+$/g, '') };
+}
+
+// "Data e hora" escrita a mao (redesignacao): numero do Excel ou "26/01/2027 às 09:02".
+function pauLerDataHoraLivre(v) {
+    if (typeof v === 'number' && v > 20000) return pauDataBrCore(pauSerialData(v)) + (v % 1 ? ' ' + pauSerialHora(v) : '');
+    const t = String(v).trim();
+    return /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(t) ? t : '';
+}
+function pauDataBrCore(iso) { const [a, m, d] = iso.split('-'); return d + '/' + m + '/' + a; }
+
+// Tipo + modalidade de "U N A (telepresencial)", "Incial (presencial)", "Razões finais"...
+function pauLerTipo(v) {
+    const t = pauSemAcento(v);
+    const mod = /telepresencial|virtual|video/.test(t) ? 'telepresencial' : 'presencial';
+    const obs = /hibrid/.test(t) ? 'Híbrida' : (/continuacao/.test(t) ? 'Continuação' : '');
+    const base = t.replace(/\(.*?\)/g, ' ').replace(/[^a-z ]/g, ' ').replace(/\s+/g, '');
+    const tabela = [[/^una$/, 'UNA'], [/^(inicial|incial)/, 'Inicial'], [/^(instru|unstru)/, 'Instrução'],
+        [/^razoes/, 'Razões Finais'], [/conciliacao$/, 'Conciliação'], [/^sustentacao/, 'Sustentação Oral']];
+    const achado = tabela.find(([re]) => re.test(base));
+    return { tipo: achado ? achado[1] : '', modalidade: mod, obs };
+}
+
+// Empresa "Locar (relevante)" -> reclamada Locar, prioridade relevante.
+function pauLerEmpresa(v) {
+    const t = String(v).trim();
+    const sa = pauSemAcento(t);
+    const prioridade = /\(estrategic/.test(sa) ? 'estrategico' : (/\(relevante\)/.test(sa) ? 'relevante' : 'normal');
+    const reclamada = t.replace(/\s*\((relevante|estrat[eé]gico)\)\s*/i, ' ').trim();
+    return { reclamada, prioridade };
+}
+
+const PAU_PALAVRAS_STATUS = [[/^conciliad|acordo/, 'realizada'], [/^(cancelad|dispensad|arquivad)/, 'cancelada'], [/^(adiad|redesig)/, 'adiada']];
+
+// Anotacao (coluna Advogado com texto de status, ou colunas extras) -> status e obs.
+function pauLerAnotacao(v) {
+    const t = typeof v === 'number' ? '' : String(v).trim();
+    const dh = pauLerDataHoraLivre(v);
+    const sa = pauSemAcento(t);
+    if (!t && !dh) return null;
+    if (sa === 'ok') return { status: '', obs: '' };
+    if (/^redesig/.test(sa)) return { status: 'adiada', obs: t };
+    if (dh && !/^data da autuacao/.test(sa)) return { status: 'adiada', obs: /^\d/.test(dh) ? 'Redesignada para ' + dh : dh };
+    const st = PAU_PALAVRAS_STATUS.find(([re]) => re.test(sa));
+    return { status: st ? st[1] : '', obs: t };
+}
+
+function pauEhStatusTexto(v) {
+    const sa = pauSemAcento(v);
+    return typeof v === 'number' || !!pauLerDataHoraLivre(v) || PAU_PALAVRAS_STATUS.some(([re]) => re.test(sa)) || /^peticionado|^pendente/.test(sa);
+}
+
+// abas: [{ nome, linhas: [[celula...]] }] (sheet_to_json header:1, raw:true).
+// Devolve { audiencias: [dados validados], rejeitadas: [{ aba, linha, motivo, texto }] }.
+function pauImportarPlanilha(abas) {
+    const audiencias = [], rejeitadas = [], vistos = new Set();
+    abas.forEach(({ nome, linhas }) => {
+        let col = null;
+        linhas.forEach((r, i) => {
+            const c = r.findIndex((x) => /n[º°o]\.?\s*processo/i.test(String(x)));
+            if (c >= 0) { col = c; return; }
+            if (col == null) return;
+            const v = r.slice(col);
+            const cel = (k) => (v[k] == null ? '' : v[k]);
+            const processo = String(cel(0)).replace(/\s+/g, ' ').trim();
+            if (!/\d{4,}/.test(processo)) return; // titulo, dia da semana, "Fulano - Fora", linha vazia
+            const texto = v.slice(0, 8).map((x) => String(x).trim()).filter(Boolean).join(' | ');
+            const rejeita = (motivo) => rejeitadas.push({ aba: nome, linha: i + 1, motivo, texto });
+            const data = pauLerData(cel(4));
+            if (!data) return rejeita('sem data');
+            const h = pauLerHora(cel(2));
+            if (!h.hora) return rejeita('sem horário');
+            const tp = pauLerTipo(cel(5));
+            if (!tp.tipo) return rejeita('tipo não reconhecido: "' + String(cel(5)).trim() + '"');
+            const emp = pauLerEmpresa(cel(3));
+            const obs = [], proc = processo.match(/^(.*?)\s*(\(.*\))?$/);
+            if (proc[2]) obs.push(proc[2]);
+            if (h.resto) obs.push('Horário: ' + h.resto);
+            if (tp.obs) obs.push(tp.obs);
+            let status = 'agendada', advogado = '';
+            [cel(6)].concat(v.slice(7)).forEach((x, k) => {
+                if (k === 0 && !pauEhStatusTexto(x)) { advogado = String(x).trim(); return; }
+                const a = pauLerAnotacao(x);
+                if (!a) return;
+                if (a.status && status === 'agendada') status = a.status;
+                if (a.obs && !obs.includes(a.obs)) obs.push(a.obs);
+            });
+            const regiao = (proc[1].match(/\.5\.(\d{2})\./) || [])[1];
+            const { dados, erros } = pauValidar({
+                processo: proc[1], reclamada: emp.reclamada, vara: String(cel(1)).trim(), uf: PAU_TRT_UF[regiao] || '',
+                data, hora: h.hora, tipo: tp.tipo, modalidade: tp.modalidade, status, advogado,
+                prioridade: emp.prioridade, obs: obs.join(' · '),
+            });
+            if (erros.length) return rejeita(erros.join(' '));
+            const chave = pauChave(dados);
+            if (vistos.has(chave)) return rejeita('repetida na planilha');
+            vistos.add(chave);
+            audiencias.push(dados);
+        });
+    });
+    return { audiencias, rejeitadas };
+}
+
+// Mesma audiencia = mesmo processo, data e hora.
+function pauChave(h) {
+    return String(h.processo).replace(/\D/g, '') + '|' + h.data + '|' + h.hora;
+}
+
 if (typeof module !== 'undefined') {
-    module.exports = { PAU_TIPOS, PAU_STATUS, PAU_MODALIDADES, PAU_PRIORIDADES, PAU_MAX, PAU_ADVOGADOS, PAU_VARAS, PAU_EMPRESAS, pauIsoData, pauSomaDias, pauValidar, pauOrdenar, pauFiltrar, pauJanelas, pauResumo, pauGradeMes };
+    module.exports = { PAU_TIPOS, PAU_STATUS, PAU_MODALIDADES, PAU_PRIORIDADES, PAU_MAX, PAU_ADVOGADOS, PAU_VARAS, PAU_EMPRESAS, pauIsoData, pauSomaDias, pauValidar, pauOrdenar, pauFiltrar, pauJanelas, pauResumo, pauGradeMes, pauLerTipo, pauLerHora, pauLerEmpresa, pauLerAnotacao, pauImportarPlanilha, pauChave };
 }

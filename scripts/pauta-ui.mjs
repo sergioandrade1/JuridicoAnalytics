@@ -27,7 +27,7 @@ const FAKE_FIREBASE = `
     get: async () => ({ docs: Object.entries(col(c)).map(([id, d]) => ({ id, data: () => d })) }),
     where: () => ({ get: async () => ({ docs: [] }) }),
     add: async (d) => { const id = 'id' + (++n); col(c)[id] = d; return { id }; },
-    doc: (id) => doc(c, id),
+    doc: (id) => doc(c, id || 'id' + (++n)),
   });
   const user = { email: 'teste@local' };
   const auth = { currentUser: user, onAuthStateChanged: (cb) => cb(user), signOut: async () => {} };
@@ -35,7 +35,10 @@ const FAKE_FIREBASE = `
   window.firebase = {
     apps: [], initializeApp() { this.apps.push(1); },
     auth: () => auth,
-    firestore: Object.assign(() => ({ collection }), { FieldValue: { serverTimestamp: () => 'ts' } }),
+    firestore: Object.assign(() => ({ collection, batch: () => {
+      const ops = [];
+      return { set: (ref, d) => ops.push([ref, d]), commit: async () => { for (const [r, d] of ops) await r.set(d); } };
+    } }), { FieldValue: { serverTimestamp: () => 'ts' } }),
   };
 })();`;
 
@@ -154,6 +157,77 @@ try {
     await page.evaluate(() => Object.keys(window.__store.audiencias).length),
     0,
   );
+
+  // Importacao: previa, gravacao e reimportacao sem duplicar.
+  const cab = [
+    "Nº Processo",
+    "Vara",
+    "horário",
+    "Empresa",
+    "Data ",
+    "Tipo ",
+    "Advogado ",
+  ];
+  const abas = [
+    {
+      nome: "semana",
+      linhas: [
+        cab,
+        [
+          "0000828-92.2026.5.06.0001",
+          "1ª Recife",
+          0.43055555555555558,
+          "Federal (estratégico)",
+          46370,
+          "Instrução (presencial)",
+          "Bruna Aquino",
+          "ok",
+        ],
+        [
+          "0000116-23.2024.5.06.0341",
+          "CEJUSC",
+          "10:35",
+          "HCP <img>",
+          46371,
+          "U N A",
+          "Conciliado",
+        ],
+        [
+          "0000949-67.2026.5.11.0006",
+          "6ª Manaus",
+          "9:00",
+          "Amorim",
+          46371,
+          "sentença <b>x</b>",
+        ],
+      ],
+    },
+  ];
+  await page.evaluate((a) => pauImportarAbas(a, "teste.xls"), abas);
+  const resumo = await page.innerHTML("#pau-import-resumo");
+  assert.match(resumo, /<b>2<\/b> audiências novas/);
+  assert.match(resumo, /<b>1<\/b> linhas não reconhecidas/);
+  assert.ok(resumo.includes("&lt;b&gt;x&lt;/b&gt;"));
+  await page.click("#pau-import-gravar");
+  await page.waitForTimeout(300);
+  const imp = await page.evaluate(() =>
+    Object.values(window.__store.audiencias),
+  );
+  assert.equal(imp.length, 2);
+  assert.ok(
+    imp.every((h) => h.criadoPor === "teste@local" && h.atualizadoEm === "ts"),
+  );
+  assert.equal(
+    imp.find((h) => h.reclamada === "Federal").prioridade,
+    "estrategico",
+  );
+  await page.evaluate((a) => pauImportarAbas(a, "teste.xls"), abas);
+  assert.match(
+    await page.innerHTML("#pau-import-resumo"),
+    /<b>0<\/b> audiências novas[\s\S]*<b>2<\/b> já estão no sistema/,
+  );
+  assert.ok(await page.locator("#pau-import-gravar").isDisabled());
+  await page.evaluate(() => pauImportarFechar());
 
   assert.deepEqual(erros, []);
   console.log("pauta-ui: ok");
