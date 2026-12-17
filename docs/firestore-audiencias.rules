@@ -1,0 +1,45 @@
+// Regras da colecao `audiencias` (Pauta de Audiencias).
+// Cole o bloco "match /audiencias/..." e as funcoes DENTRO do
+// `match /databases/{database}/documents { ... }` ja existente no console do
+// Firebase (Firestore > Regras). Nao substitua as regras das outras colecoes.
+// Espelha pauValidar() de pauta-core.js: mudou la, mude aqui.
+
+    function pauLogado() {
+      return request.auth != null && request.auth.token.email is string;
+    }
+
+    function pauTexto(d, campo, max) {
+      return !(campo in d) || (d[campo] is string && d[campo].size() <= max);
+    }
+
+    function pauValida(d) {
+      return d.keys().hasOnly(['processo', 'reclamante', 'reclamada', 'vara', 'uf', 'data', 'hora',
+                               'tipo', 'modalidade', 'local', 'status', 'advogado', 'prioridade', 'obs',
+                               'criadoPor', 'atualizadoPor', 'atualizadoEm'])
+        && d.keys().hasAll(['processo', 'data', 'hora', 'tipo', 'modalidade', 'status', 'prioridade'])
+        && d.processo is string && d.processo.size() > 0 && d.processo.size() <= 60
+        && d.data is string && d.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.hora is string && d.hora.matches('^[0-9]{2}:[0-9]{2}$')
+        && d.tipo in ['Inicial', 'Conciliação', 'Instrução', 'UNA', 'Razões Finais', 'Sustentação Oral']
+        && d.modalidade in ['presencial', 'telepresencial']
+        && d.status in ['agendada', 'realizada', 'adiada', 'cancelada']
+        && d.prioridade in ['normal', 'relevante', 'estrategico']
+        && pauTexto(d, 'reclamante', 200) && pauTexto(d, 'reclamada', 200)
+        && pauTexto(d, 'vara', 120) && pauTexto(d, 'uf', 2)
+        && pauTexto(d, 'local', 500) && pauTexto(d, 'advogado', 120)
+        && pauTexto(d, 'obs', 2000);
+    }
+
+    match /audiencias/{id} {
+      allow read: if pauLogado();
+      allow delete: if pauLogado();
+      // Quem grava assina com o proprio e-mail; o horario vem do servidor.
+      allow create: if pauLogado() && pauValida(request.resource.data)
+        && request.resource.data.criadoPor == request.auth.token.email
+        && request.resource.data.atualizadoPor == request.auth.token.email
+        && request.resource.data.atualizadoEm == request.time;
+      // criadoPor nao muda depois de criado.
+      allow update: if pauLogado() && pauValida(request.resource.data)
+        && request.resource.data.atualizadoPor == request.auth.token.email
+        && request.resource.data.get('criadoPor', null) == resource.data.get('criadoPor', null);
+    }
