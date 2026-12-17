@@ -254,14 +254,15 @@
                 <h2 class="text-2xl font-black text-white tracking-tight mt-1">Escolha o módulo</h2>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <button onclick="hubAbrirProcessos()" class="login-card-premium rounded-2xl p-6 text-left transition-all relative overflow-hidden" style="border-color:rgba(203,213,225,.2)" onmouseover="this.style.borderColor='rgba(203,213,225,.5)';this.style.transform='translateY(-3px)'" onmouseout="this.style.borderColor='rgba(203,213,225,.2)';this.style.transform='none'">
+                <!-- Processos (planilha) fica oculto: hubAbrirProcessos() continua no codigo. -->
+                <button onclick="hubAbrirPauta()" class="login-card-premium rounded-2xl p-6 text-left transition-all relative overflow-hidden" style="border-color:rgba(203,213,225,.2)" onmouseover="this.style.borderColor='rgba(203,213,225,.5)';this.style.transform='translateY(-3px)'" onmouseout="this.style.borderColor='rgba(203,213,225,.2)';this.style.transform='none'">
                     <div class="absolute top-0 left-0 w-full h-0.5" style="background:linear-gradient(90deg,transparent,var(--silver),transparent)"></div>
                     <div class="w-12 h-12 rounded-xl flex items-center justify-center mb-4" style="background:rgba(203,213,225,.09);border:1px solid rgba(203,213,225,.18)">
-                        <i class="fa-solid fa-scale-balanced text-lg" style="color:var(--silver)"></i>
+                        <i class="fa-solid fa-gavel text-lg" style="color:var(--silver)"></i>
                     </div>
-                    <p class="text-base font-bold text-white">Processos</p>
-                    <p class="text-xs mt-1.5 leading-relaxed" style="color:rgba(203,213,225,.45)">Visão geral, prazos, advogados, clientes, tarefas e fluxo</p>
-                    <p class="text-[10px] mt-3 font-semibold uppercase tracking-wider" style="color:rgba(203,213,225,.3)"><i class="fa-solid fa-table-list mr-1"></i> Requer planilha</p>
+                    <p class="text-base font-bold text-white">Pauta de Audiências</p>
+                    <p class="text-xs mt-1.5 leading-relaxed" style="color:rgba(203,213,225,.45)">Agenda, calendário, status e responsáveis das audiências</p>
+                    <p class="text-[10px] mt-3 font-semibold uppercase tracking-wider" style="color:rgba(203,213,225,.3)"><i class="fa-solid fa-bolt mr-1"></i> Entra direto</p>
                 </button>
                 <button onclick="hubAbrirFinanceiro()" class="login-card-premium rounded-2xl p-6 text-left transition-all relative overflow-hidden" style="border-color:rgba(212,175,55,.28)" onmouseover="this.style.borderColor='rgba(212,175,55,.65)';this.style.transform='translateY(-3px)'" onmouseout="this.style.borderColor='rgba(212,175,55,.28)';this.style.transform='none'">
                     <div class="absolute top-0 left-0 w-full h-0.5" style="background:linear-gradient(90deg,transparent,#D4AF37,transparent)"></div>
@@ -326,6 +327,11 @@
         <button onclick="switchTab('fin-parceiros',this)" class="nav-item fin-nav w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm"><i class="fa-solid fa-address-book w-5 text-center flex-shrink-0"></i><span class="sidebar-label">Parceiros</span></button>
         <button onclick="switchTab('fin-import',this)" class="nav-item fin-nav w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm"><i class="fa-solid fa-file-import w-5 text-center flex-shrink-0"></i><span class="sidebar-label">Importar planilha</span></button>
         <p class="sidebar-label px-3 mt-2 text-[10px]" style="color:rgba(203,213,225,.4)">Sessão: <span id="fin-auth-state">—</span></p>
+      </div>
+      <div id="grupo-nav-pauta" class="hidden">
+        <p class="sidebar-section-label text-[10px] font-bold uppercase tracking-widest px-3 mb-2 mt-1" style="color:rgba(203,213,225,.7)">Pauta</p>
+        <button onclick="switchTab('pau-agenda',this)" class="nav-item pau-nav w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm"><i class="fa-solid fa-gavel w-5 text-center flex-shrink-0"></i><span class="sidebar-label">Pauta de Audiências</span></button>
+        <button onclick="switchTab('pau-calendario',this)" class="nav-item pau-nav w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm"><i class="fa-solid fa-calendar-days w-5 text-center flex-shrink-0"></i><span class="sidebar-label">Calendário</span></button>
       </div>
       <div id="sheets-container" class="hidden mt-6 pt-4" style="border-top:1px solid rgba(203,213,225,.12)">
         <div onclick="toggleSheetsMenu()" class="flex items-center justify-between px-3 mb-2 cursor-pointer group">
@@ -518,6 +524,47 @@
       </div>
 
       <!-- ===== ABAS DO MODULO FINANCEIRO ===== -->
+<div id="tab-pau-agenda" class="tab-content hidden fade-in space-y-4">
+          <div id="pau-msg" class="hidden px-4 py-2 rounded-lg bg-amber-50 text-amber-800 text-xs"></div>
+          <div id="pau-kpis" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <input id="pau-f-busca" oninput="pauRender()" placeholder="Buscar processo, parte, vara..." class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-3 py-1.5 text-sm flex-1 min-w-[200px]">
+            <select id="pau-f-adv" onchange="pauRender()" class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm"></select>
+            <select id="pau-f-status" onchange="pauRender()" class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm"></select>
+            <select id="pau-f-tipo" onchange="pauRender()" class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm"></select>
+            <button onclick="pauNova()" class="py-1.5 px-3 text-sm font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-700"><i class="fa-solid fa-plus mr-1"></i>Nova audiência</button>
+            <button onclick="pauCarregar()" class="py-1.5 px-3 text-xs font-semibold rounded-lg border border-slate-200 text-slate-600 dark:text-slate-300" title="Atualizar"><i class="fa-solid fa-rotate"></i></button>
+          </div>
+          <div id="pau-janelas" class="flex flex-wrap gap-2"></div>
+          <div id="pau-lista"></div>
+        </div>
+        <div id="tab-pau-calendario" class="tab-content hidden fade-in space-y-4">
+          <div class="flex items-center gap-2">
+            <button onclick="pauMes(-1)" class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 dark:text-slate-300"><i class="fa-solid fa-chevron-left"></i></button>
+            <button onclick="pauMes(0)" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 dark:text-slate-300">Hoje</button>
+            <button onclick="pauMes(1)" class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 dark:text-slate-300"><i class="fa-solid fa-chevron-right"></i></button>
+            <h3 id="pau-cal-titulo" class="font-bold text-slate-700 dark:text-white capitalize ml-2"></h3>
+            <button onclick="pauNova()" class="ml-auto py-1.5 px-3 text-sm font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-700"><i class="fa-solid fa-plus mr-1"></i>Nova audiência</button>
+          </div>
+          <p class="text-xs text-slate-400">Os filtros da aba Pauta também valem aqui.</p>
+          <div id="pau-cal" class="grid grid-cols-7 rounded-xl overflow-hidden brand-card"></div>
+        </div>
+        <div id="pau-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+            <h3 id="pau-form-titulo" class="font-bold text-lg text-slate-800 dark:text-white mb-4">Nova audiência</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs font-semibold text-slate-500">Nº do processo *<input id="pau-in-processo" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></label><label class="text-xs font-semibold text-slate-500">Advogado<input id="pau-in-advogado" list="pau-dl-adv" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></label><label class="text-xs font-semibold text-slate-500">Reclamante<input id="pau-in-reclamante" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></label><label class="text-xs font-semibold text-slate-500">Reclamada<input id="pau-in-reclamada" list="pau-dl-empresa" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></label><label class="text-xs font-semibold text-slate-500">Vara<input id="pau-in-vara" list="pau-dl-vara" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></label><label class="text-xs font-semibold text-slate-500">UF<input id="pau-in-uf" maxlength="2" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></label><label class="text-xs font-semibold text-slate-500">Data *<input id="pau-in-data" type="date" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></label><label class="text-xs font-semibold text-slate-500">Hora *<input id="pau-in-hora" type="time" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></label><label class="text-xs font-semibold text-slate-500">Tipo *<select id="pau-in-tipo" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></select></label><label class="text-xs font-semibold text-slate-500">Modalidade<select id="pau-in-modalidade" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></select></label><label class="text-xs font-semibold text-slate-500">Status<select id="pau-in-status" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></select></label><label class="text-xs font-semibold text-slate-500">Prioridade<select id="pau-in-prioridade" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></select></label>
+              <label class="text-xs font-semibold text-slate-500 sm:col-span-2">Local ou link da sala virtual<input id="pau-in-local" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></label>
+              <label class="text-xs font-semibold text-slate-500 sm:col-span-2">Observações<textarea id="pau-in-obs" rows="3" class="mt-1 w-full border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm font-normal text-slate-800 dark:text-white"></textarea></label>
+            </div>
+            <datalist id="pau-dl-adv"></datalist><datalist id="pau-dl-vara"></datalist><datalist id="pau-dl-empresa"></datalist>
+            <p id="pau-form-erros" class="text-xs text-red-600 mt-3"></p>
+            <div class="flex gap-2 mt-4">
+              <button id="pau-btn-excluir" onclick="pauExcluir()" class="py-2 px-3 text-sm rounded-lg text-red-600 border border-red-200 hover:bg-red-50"><i class="fa-solid fa-trash mr-1"></i>Excluir</button>
+              <button onclick="pauFechar()" class="ml-auto py-2 px-4 text-sm rounded-lg border border-slate-200 text-slate-600 dark:text-slate-300">Cancelar</button>
+              <button onclick="pauSalvar()" class="py-2 px-4 text-sm font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-700">Salvar</button>
+            </div>
+          </div>
+        </div>
 <div id="tab-fin-painel" class="tab-content hidden fade-in space-y-6">
           <div class="fin-scope bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
               <div class="p-4 border-b border-slate-100 bg-[#960018]/5 flex flex-wrap justify-between items-center gap-3">
@@ -2729,6 +2776,8 @@ switchTab = function (id, el) {
 
 </script>
 
+<script src="pauta-core.js"></script>
+<script src="pauta.js"></script>
 <script async id="netlify-rum-container" src="/.netlify/scripts/rum" data-netlify-rum-site-id="63f93596-1423-49de-ba06-29d79407f327" data-netlify-deploy-branch="" data-netlify-deploy-context="production" data-netlify-cwv-token="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzaXRlX2lkIjoiNjNmOTM1OTYtMTQyMy00OWRlLWJhMDYtMjlkNzk0MDdmMzI3IiwiYWNjb3VudF9pZCI6IjY5YzE3ZmVjMTAxYjI1MTQ1MmQ1OTI4OSIsImRlcGxveV9pZCI6IjZhOGMzYzdmMzk3NGExNzM1Y2VkNTNlYSIsImlzc3VlciI6Im5mc2VydmVyIn0.3ms8RTRLeDDNyz-qmJDkrZCiuyYuBI1do-hHT0RU_00"></script>
 </body>
 </html>

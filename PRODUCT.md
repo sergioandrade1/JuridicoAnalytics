@@ -1,9 +1,12 @@
 # Produto
 
-**Juridico Analytics** — painel de gestao administrativa para escritorio juridico: importa planilhas (Excel) de processos, mostra indicadores e graficos, controla prazos e compromissos (peso 1-5 definido pela gerencia), envia relatorios por e-mail e tem painel financeiro (lancamentos, conciliacao e Painel de Parcerias).
+**Juridico Analytics** — painel de gestao administrativa para escritorio juridico: importa planilhas (Excel) de processos, mostra indicadores e graficos, controla prazos e compromissos (peso 1-5 definido pela gerencia), envia relatorios por e-mail tem painel financeiro (lancamentos, conciliacao e Painel de Parcerias) e Pauta de Audiencias.
+
+No hub, o card **Pauta de Audiencias** substituiu o card **Processos** (planilha). O codigo de Processos continua no projeto (`hubAbrirProcessos`), so sem acesso pelo hub.
 
 ## Observado no codigo
 - Login com Firebase Auth, logout por inatividade (30 min), dados em `localStorage` e Firestore (financeiro).
+- Pauta de Audiencias: cadastro manual (processo, partes, vara/UF, data/hora, tipo, modalidade, local/link, status, advogado, prioridade, observacoes), abas Hoje / Proximos 7 dias / Proximas / Todas, filtros e calendario mensal. Portada do app "pauta-de-audiencia" (React/Supabase); comeca vazia, sem migracao. Ainda nao portados: notificacoes, lembretes por e-mail e perfis/administracao.
 - Importacao de planilhas via SheetJS; graficos via Chart.js; e-mail via EmailJS.
 - Acesso restrito ao dominio `juridicoanalytics.netlify.app` (e localhost) por checagem no navegador.
 

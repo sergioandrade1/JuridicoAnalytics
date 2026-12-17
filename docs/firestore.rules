@@ -1,0 +1,166 @@
+rules_version = '2';
+
+// Jurídico Analytics — regras do Firestore (cópia do console do Firebase).
+// Dado só existe para usuário autenticado E com permissão no módulo.
+// Os usuários são provisionados manualmente no console do Firebase Auth e as
+// permissões em /usuarios/{uid}, também pelo console.
+// Fonte da verdade é o console: ao mudar lá, atualize aqui (e vice-versa).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function autenticado() {
+      // Os usuários são criados à mão no console e nunca passam por link de
+      // verificação, então email_verified vem false. Exigir esse claim travava
+      // 100% dos acessos — basta estar autenticado.
+      return request.auth != null;
+    }
+
+    // Perfil do usuário logado. Se o documento não existir, nega tudo.
+    function perfil() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+
+    function temPerfil() {
+      return autenticado()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
+    // Permissão de módulo: perfil existe, está ativo e lista o módulo pedido.
+    function podeModulo(modulo) {
+      return temPerfil()
+        && perfil().ativo == true
+        && perfil().modulos is list
+        && modulo in perfil().modulos;
+    }
+
+    function podeFinanceiro() {
+      return podeModulo('financeiro');
+    }
+
+    function podePauta() {
+      return podeModulo('pauta');
+    }
+
+    function TIPOS() {
+      return ['Entrada','Saída','Repasse','Recebimento Repasse','Despesa Conta PF','Espécie'];
+    }
+
+    // ---------------------------------------------------------------
+    // Perfis de acesso. Cada um lê apenas o próprio documento.
+    // NINGUÉM escreve por aqui: permissão se concede no console do Firebase.
+    // Assim um usuário não consegue se autopromover.
+    // ---------------------------------------------------------------
+    match /usuarios/{uid} {
+      allow read: if autenticado() && request.auth.uid == uid;
+      allow create, update, delete: if false;
+    }
+
+    // Saldo inicial do ano e da conta garantida (um documento por ano).
+    match /configFinanceiro/{ano} {
+      allow read: if podeFinanceiro();
+      allow create, update: if podeFinanceiro()
+        && (!('saldoInicial' in request.resource.data) || request.resource.data.saldoInicial is number)
+        && (!('garantiaInicial' in request.resource.data) || request.resource.data.garantiaInicial is number);
+      allow delete: if false;
+    }
+
+    // Conta Garantida: um documento por dia, o id e a data (AAAA-MM-DD).
+    match /contaGarantida/{dia} {
+      allow read: if podeFinanceiro();
+      allow create, update: if podeFinanceiro()
+        && request.resource.data.data is string
+        && request.resource.data.data == dia
+        && request.resource.data.ano is int
+        && request.resource.data.ano >= 2000
+        && request.resource.data.ano <= 2100
+        && request.resource.data.mes is int
+        && request.resource.data.mes >= 1
+        && request.resource.data.mes <= 12
+        && request.resource.data.saldo is number;
+      allow delete: if podeFinanceiro();
+    }
+
+    match /parceiros/{parceiroId} {
+      allow read: if podeFinanceiro();
+
+      allow create, update: if podeFinanceiro()
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() > 0
+        && request.resource.data.nome.size() <= 120
+        && request.resource.data.ativo is bool
+        && request.resource.data.limiteMensal is number
+        && request.resource.data.limiteMensal >= 0;
+
+      allow delete: if podeFinanceiro();
+    }
+
+    match /lancamentos/{lancamentoId} {
+      allow read: if podeFinanceiro();
+
+      allow create, update: if podeFinanceiro()
+        // valor sempre positivo: a direção do dinheiro é dada pelo campo `tipo`.
+        && request.resource.data.valor is number
+        && request.resource.data.valor > 0
+        && request.resource.data.ano is int
+        && request.resource.data.ano >= 2000
+        && request.resource.data.ano <= 2100
+        && request.resource.data.mes is int
+        && request.resource.data.mes >= 1
+        && request.resource.data.mes <= 12
+        && request.resource.data.data is string
+        && request.resource.data.categoria is string
+        // tipo pode vir vazio na importação de linhas legadas; se vier preenchido,
+        // tem que pertencer ao enum.
+        && (request.resource.data.tipo == '' || request.resource.data.tipo in TIPOS())
+        // parceiroId é FK ou null — nunca texto livre.
+        && (request.resource.data.parceiroId == null
+            || exists(/databases/$(database)/documents/parceiros/$(request.resource.data.parceiroId)));
+
+      allow delete: if podeFinanceiro();
+    }
+
+    // ---------------------------------------------------------------
+    // Pauta de Audiências. Espelha pauValidar() de pauta-core.js:
+    // mudou lá, mude aqui.
+    // ---------------------------------------------------------------
+    function pauTexto(d, campo, max) {
+      return !(campo in d) || (d[campo] is string && d[campo].size() <= max);
+    }
+
+    function pauValida(d) {
+      return d.keys().hasOnly(['processo', 'reclamante', 'reclamada', 'vara', 'uf', 'data', 'hora',
+                               'tipo', 'modalidade', 'local', 'status', 'advogado', 'prioridade', 'obs',
+                               'criadoPor', 'atualizadoPor', 'atualizadoEm'])
+        && d.keys().hasAll(['processo', 'data', 'hora', 'tipo', 'modalidade', 'status', 'prioridade'])
+        && d.processo is string && d.processo.size() > 0 && d.processo.size() <= 60
+        && d.data is string && d.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.hora is string && d.hora.matches('^[0-9]{2}:[0-9]{2}$')
+        && d.tipo in ['Inicial', 'Conciliação', 'Instrução', 'UNA', 'Razões Finais', 'Sustentação Oral']
+        && d.modalidade in ['presencial', 'telepresencial']
+        && d.status in ['agendada', 'realizada', 'adiada', 'cancelada']
+        && d.prioridade in ['normal', 'relevante', 'estrategico']
+        && pauTexto(d, 'reclamante', 200) && pauTexto(d, 'reclamada', 200)
+        && pauTexto(d, 'vara', 120) && pauTexto(d, 'uf', 2)
+        && pauTexto(d, 'local', 500) && pauTexto(d, 'advogado', 120)
+        && pauTexto(d, 'obs', 2000);
+    }
+
+    match /audiencias/{id} {
+      allow read, delete: if podePauta();
+      // Quem grava assina com o próprio e-mail; o horário vem do servidor.
+      allow create: if podePauta() && pauValida(request.resource.data)
+        && request.resource.data.criadoPor == request.auth.token.email
+        && request.resource.data.atualizadoPor == request.auth.token.email
+        && request.resource.data.atualizadoEm == request.time;
+      // criadoPor não muda depois de criado.
+      allow update: if podePauta() && pauValida(request.resource.data)
+        && request.resource.data.atualizadoPor == request.auth.token.email
+        && request.resource.data.get('criadoPor', null) == resource.data.get('criadoPor', null);
+    }
+
+    // Nada mais é público.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
