@@ -14,6 +14,7 @@
 - Formato: `npm run format:check`
 - Testes: `npm test` (config do deploy e referencias)
 - Teste de interface do financeiro e da pauta: `npm run test:ui` (Firebase e CDNs falsos, sem rede)
+- Regras do Firestore: `npm run test:rules` (emulador; precisa de Java 21+, baixa o emulador na 1a vez). Regras em `docs/firestore.rules`, copia do console: mudou la, atualize aqui e rode o teste.
 - Smoke no navegador: `npm run smoke` (precisa de rede para os CDNs e de Chromium)
 - Tipos / build: indisponiveis (sem TypeScript, sem build)
 - Verificar base: `npm run check`

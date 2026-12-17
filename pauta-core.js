@@ -5,6 +5,9 @@ const PAU_TIPOS = ['Inicial', 'Conciliação', 'Instrução', 'UNA', 'Razões Fi
 const PAU_STATUS = { agendada: 'Agendada', realizada: 'Realizada', adiada: 'Adiada', cancelada: 'Cancelada' };
 const PAU_MODALIDADES = { presencial: 'Presencial', telepresencial: 'Telepresencial' };
 const PAU_PRIORIDADES = { normal: 'Normal', relevante: 'Relevante', estrategico: 'Estratégico' };
+// Tamanho maximo de cada texto: igual a docs/firestore.rules (pauValida).
+const PAU_MAX = { processo: 60, reclamante: 200, reclamada: 200, vara: 120, local: 500, advogado: 120, obs: 2000 };
+const PAU_ROTULOS = { processo: 'Nº do processo', reclamante: 'Reclamante', reclamada: 'Reclamada', vara: 'Vara', local: 'Local', advogado: 'Advogado', obs: 'Observações' };
 
 // Listas de sugestao (campo livre com datalist). Novas entradas: edite aqui.
 const PAU_ADVOGADOS = ['A definir', 'Antônio Albuquerque', 'Bruna Aquino', 'Cecília Pinheiro Ramos', 'Elivanuzia Carvalho', 'Emiliano Feitosa', 'Lídia Oliveira', 'Luiz André Bastos', 'Marcus Vinicius', 'Maria Eduarda Petry', 'Mariana Leal', 'Marina Baltar', 'Ricardo Mota', 'Sérgio Aquino', 'Shayane Holanda', 'Correspondente Ré'];
@@ -40,6 +43,9 @@ function pauValidar(f) {
     if (!(dados.modalidade in PAU_MODALIDADES)) erros.push('Modalidade inválida.');
     if (!(dados.status in PAU_STATUS)) erros.push('Status inválido.');
     if (!(dados.prioridade in PAU_PRIORIDADES)) erros.push('Prioridade inválida.');
+    Object.keys(PAU_MAX).forEach((c) => {
+        if (dados[c].length > PAU_MAX[c]) erros.push(PAU_ROTULOS[c] + ': máximo de ' + PAU_MAX[c] + ' caracteres.');
+    });
     return { dados, erros };
 }
 
@@ -98,5 +104,5 @@ function pauGradeMes(ano, mes) {
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { PAU_TIPOS, PAU_STATUS, PAU_MODALIDADES, PAU_PRIORIDADES, PAU_ADVOGADOS, PAU_VARAS, PAU_EMPRESAS, pauIsoData, pauSomaDias, pauValidar, pauOrdenar, pauFiltrar, pauJanelas, pauResumo, pauGradeMes };
+    module.exports = { PAU_TIPOS, PAU_STATUS, PAU_MODALIDADES, PAU_PRIORIDADES, PAU_MAX, PAU_ADVOGADOS, PAU_VARAS, PAU_EMPRESAS, pauIsoData, pauSomaDias, pauValidar, pauOrdenar, pauFiltrar, pauJanelas, pauResumo, pauGradeMes };
 }

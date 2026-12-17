@@ -3,3 +3,4 @@
 *.bak-*
 .netlify/
 node_modules/
+*-debug.log

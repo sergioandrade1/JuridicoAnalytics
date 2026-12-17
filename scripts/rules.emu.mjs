@@ -1,0 +1,155 @@
+// Testes de docs/firestore.rules (bloco audiencias) no emulador do Firestore.
+// Uso: npm run test:rules (precisa de Java; baixa o emulador na 1a vez).
+import test, { before, after, beforeEach } from "node:test";
+import { readFileSync } from "node:fs";
+import {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} from "@firebase/rules-unit-testing";
+import {
+  doc,
+  getDoc,
+  setDoc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  collection,
+  serverTimestamp,
+} from "firebase/firestore";
+
+const EMAIL = "adv@escritorio.test";
+let env;
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: "demo-juridico",
+    firestore: {
+      rules: readFileSync(
+        new URL("../docs/firestore.rules", import.meta.url),
+        "utf8",
+      ),
+      host: "127.0.0.1",
+      port: 8085,
+    },
+  });
+});
+after(() => env.cleanup());
+
+// Perfis: ok (pauta ativo), inativo, so financeiro; "semperfil" nao tem documento.
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, "usuarios/ok"), { ativo: true, modulos: ["pauta"] });
+    await setDoc(doc(db, "usuarios/inativo"), {
+      ativo: false,
+      modulos: ["pauta"],
+    });
+    await setDoc(doc(db, "usuarios/fin"), {
+      ativo: true,
+      modulos: ["financeiro"],
+    });
+    await setDoc(doc(db, "audiencias/a1"), {
+      ...audiencia(),
+      criadoPor: "outro@x",
+      atualizadoPor: "outro@x",
+    });
+  });
+});
+
+const db = (uid) =>
+  uid
+    ? env.authenticatedContext(uid, { email: EMAIL }).firestore()
+    : env.unauthenticatedContext().firestore();
+
+// O mesmo que pauSalvar grava (pauValidar + assinatura).
+function audiencia() {
+  return {
+    processo: "0000123-45.2026.5.06.0001",
+    reclamante: "Fulano",
+    reclamada: "Dislub",
+    vara: "1ª Recife",
+    uf: "PE",
+    data: "2026-12-17",
+    hora: "09:30",
+    tipo: "UNA",
+    modalidade: "presencial",
+    local: "",
+    status: "agendada",
+    advogado: "Bruna Aquino",
+    prioridade: "normal",
+    obs: "",
+  };
+}
+const nova = () => ({
+  ...audiencia(),
+  atualizadoPor: EMAIL,
+  atualizadoEm: serverTimestamp(),
+  criadoPor: EMAIL,
+});
+
+test("usuario com modulo pauta: as 4 gravacoes de pauta.js passam", async () => {
+  const d = db("ok");
+  const ref = await assertSucceeds(addDoc(collection(d, "audiencias"), nova()));
+  await assertSucceeds(getDoc(ref));
+  // pauSalvar em edicao: set com merge, sem criadoPor
+  const ed = {
+    ...audiencia(),
+    status: "adiada",
+    atualizadoPor: EMAIL,
+    atualizadoEm: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(ref, ed, { merge: true }));
+  // pauSetStatus
+  await assertSucceeds(
+    updateDoc(ref, { status: "realizada", atualizadoPor: EMAIL }),
+  );
+  await assertSucceeds(deleteDoc(ref));
+});
+
+test("editar audiencia criada por outra pessoa preserva criadoPor", async () => {
+  const ref = doc(db("ok"), "audiencias/a1");
+  await assertSucceeds(
+    updateDoc(ref, { status: "cancelada", atualizadoPor: EMAIL }),
+  );
+  await assertFails(updateDoc(ref, { criadoPor: EMAIL, atualizadoPor: EMAIL }));
+});
+
+for (const [nome, uid] of [
+  ["sem login", null],
+  ["sem perfil", "semperfil"],
+  ["perfil inativo", "inativo"],
+  ["sem o modulo pauta", "fin"],
+]) {
+  test(`${nome}: nao le, cria, altera nem exclui`, async () => {
+    const d = db(uid);
+    await assertFails(getDoc(doc(d, "audiencias/a1")));
+    await assertFails(setDoc(doc(d, "audiencias/novo"), nova()));
+    await assertFails(
+      updateDoc(doc(d, "audiencias/a1"), {
+        status: "realizada",
+        atualizadoPor: EMAIL,
+      }),
+    );
+    await assertFails(deleteDoc(doc(d, "audiencias/a1")));
+  });
+}
+
+test("validacao: campos, valores e tamanhos", async () => {
+  const c = collection(db("ok"), "audiencias");
+  await assertFails(addDoc(c, { ...nova(), status: "x" }));
+  await assertFails(addDoc(c, { ...nova(), tipo: "Outro" }));
+  await assertFails(addDoc(c, { ...nova(), data: "17/12/2026" }));
+  await assertFails(addDoc(c, { ...nova(), processo: "" }));
+  await assertFails(addDoc(c, { ...nova(), processo: "9".repeat(61) }));
+  await assertFails(addDoc(c, { ...nova(), obs: "x".repeat(2001) }));
+  await assertFails(addDoc(c, { ...nova(), extra: 1 }));
+  await assertFails(addDoc(c, { ...nova(), criadoPor: "outro@x" }));
+  await assertFails(
+    addDoc(c, { ...nova(), atualizadoEm: new Date(2020, 0, 1) }),
+  );
+  await assertSucceeds(
+    addDoc(c, { ...nova(), processo: "9".repeat(60), obs: "x".repeat(2000) }),
+  );
+});

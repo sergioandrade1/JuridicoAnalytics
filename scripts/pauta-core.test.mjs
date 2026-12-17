@@ -101,3 +101,15 @@ test("grade do mes comeca no domingo e cobre o mes", () => {
   const doMes = g.flat().filter((c) => c.doMes);
   assert.equal(doMes.length, 31);
 });
+
+test("validar barra textos acima do limite das regras do Firestore", () => {
+  const { erros } = P.pauValidar({
+    ...base,
+    processo: "9".repeat(61),
+    obs: "x".repeat(2001),
+  });
+  assert.equal(erros.length, 2);
+  assert.match(erros[0], /processo/);
+  const ok = P.pauValidar({ ...base, processo: "9".repeat(60) });
+  assert.deepEqual(ok.erros, []);
+});
