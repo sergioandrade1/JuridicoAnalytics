@@ -298,6 +298,46 @@ try {
   assert.ok(resultado.com.visivel && resultado.com.pronto);
   assert.match(resultado.com.texto, /2 registros/);
   assert.deepEqual(resultado.semAba, { visivel: false, pronto: false });
+
+  // 8c) Previa: pendentes (depois do ultimo saldo) ficam fora; datas divergentes listadas
+  const previa = await page.evaluate(() => {
+    const cab = ["Data", "Tipo", "Movimento", "Categoria", "Valor", "Saldo"];
+    const cat = "1.01.04 - Honorários - Mensal";
+    const rows = [
+      cab,
+      ["05/02/2026", "Entrada", "Cliente A", cat, 100, 100],
+      ["20/01/2026", "Entrada", "Cliente B", cat, 50, 150],
+      ["06/02/2025", "Entrada", "Cliente C", cat, 10, 160],
+      ["07/02/2026", "Entrada", "Cliente D", cat, 20, 180],
+      [],
+      ["08/02/2026", "Entrada", "<img src=x> atrasado", cat, 999],
+      [null, "Saída", "Sem data", cat, 888],
+    ];
+    FIN.importBuffer = finImportParse({
+      SheetNames: ["Lançamentos Fevereiro"],
+      Sheets: { "Lançamentos Fevereiro": { rows } },
+    });
+    finImportRender();
+    const el = document.getElementById("fin-import-resumo");
+    const r = {
+      gravar: FIN.importBuffer.linhas.map((l) => l.valor),
+      listas: [...el.querySelectorAll(".fin-import-lista")].map(
+        (d) => d.textContent,
+      ),
+      img: el.querySelectorAll("img").length,
+      botao: document.getElementById("fin-import-confirmar").textContent,
+    };
+    FIN.importBuffer = null;
+    return r;
+  });
+  assert.deepEqual(previa.gravar, [100, 50, 10, 20]);
+  assert.equal(previa.listas.length, 2);
+  assert.match(previa.listas[0], /2 lançamento.*linha 3: 20\/01\/2026/s);
+  assert.match(previa.listas[0], /linha 4: .*ano 2025 em vez de 2026/s);
+  assert.match(previa.listas[1], /2 linha.*linha 7.*linha 8/s);
+  assert.equal(previa.img, 0);
+  assert.match(previa.botao, /Gravar 4 lançamentos/);
+  console.log("OK: previa separa pendentes e lista datas divergentes");
   console.log("OK: Conta Garantida pelo mesmo arquivo");
 
   // 8c) Conciliacao: clicar no nome mostra os lancamentos dele, inclusive das grafias fundidas

@@ -183,6 +183,34 @@ function finGarantiaParse(rows) {
     return { inicial: inicial, registros: registros, ignoradas: ignoradas, achouCabecalho: cabecalho >= 0 };
 }
 
+// Ultima linha da aba com a coluna Saldo preenchida. Na planilha real, o que vem
+// depois dela sao previstos/atrasados que ainda nao passaram pelo banco. Linha
+// sem saldo no MEIO da aba continua sendo efetivada. Retorna -1 quando nao da
+// para saber (sem coluna ou sem nenhum saldo): ai nada e tratado como pendente.
+function finUltimaLinhaComSaldo(rows, cabecalho, colSaldo) {
+    if (colSaldo == null) return -1;
+    for (let i = (rows || []).length - 1; i > cabecalho; i--) {
+        const v = (rows[i] || [])[colSaldo];
+        if (v != null && String(v).trim() !== '') return i;
+    }
+    return -1;
+}
+
+// Marca em l.alerta as datas que nao combinam com a aba: mes diferente do mes
+// da aba ou ano diferente do ano mais comum do arquivo (ex.: 2025 em 2026).
+function finMarcarDatas(linhas, meses) {
+    const cont = {};
+    linhas.forEach(l => { cont[l.ano] = (cont[l.ano] || 0) + 1; });
+    const ano = Number(Object.keys(cont).sort((a, b) => cont[b] - cont[a])[0]);
+    linhas.forEach(l => {
+        const motivos = [];
+        if (l.mes !== l.mesAba) motivos.push(`data de ${meses[l.mes - 1]} na aba de ${meses[l.mesAba - 1]}`);
+        if (l.ano !== ano) motivos.push(`ano ${l.ano} em vez de ${ano}`);
+        l.alerta = motivos.join('; ') || null;
+    });
+    return linhas;
+}
+
 // Divide itens em lotes de gravacao. As regras do Firestore fazem exists() no
 // parceiro de cada lancamento e um lote aceita poucas consultas de regra (20,
 // contando o perfil do usuario), entao cada lote limita tambem a quantidade de
@@ -204,5 +232,5 @@ function finLotesPorParceiro(itens, parceiroDe, maxTamanho, maxParceiros) {
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { FIN_PLANO, FIN_CONTAS, finTipoDaConta, finSinal, finCalcSaldos, finCodigoConta, finTipoCasaConta, finFluxoMensal, finGarantiaResumo, finGarantiaParse, finLotesPorParceiro };
+    module.exports = { FIN_PLANO, FIN_CONTAS, finTipoDaConta, finSinal, finCalcSaldos, finCodigoConta, finTipoCasaConta, finFluxoMensal, finGarantiaResumo, finGarantiaParse, finUltimaLinhaComSaldo, finMarcarDatas, finLotesPorParceiro };
 }

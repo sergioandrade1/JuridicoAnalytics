@@ -259,3 +259,36 @@ test("lotes de gravacao respeitam tamanho e parceiros distintos", () => {
     [400, 400, 50],
   );
 });
+
+test("importar: pendentes sao as linhas depois do ultimo saldo", () => {
+  const { finUltimaLinhaComSaldo } = createRequire(import.meta.url)(
+    "../fin-core.js",
+  );
+  const rows = [
+    ["Data", "Valor", "Saldo"],
+    ["d", 1, 10],
+    ["d", 2, null], // sem saldo no meio: efetivada
+    ["d", 3, 0], // saldo zero conta como preenchido
+    [],
+    ["d", 4, " "],
+    ["d", 5],
+  ];
+  assert.equal(finUltimaLinhaComSaldo(rows, 0, 2), 3);
+  assert.equal(finUltimaLinhaComSaldo(rows, 0, undefined), -1);
+  assert.equal(finUltimaLinhaComSaldo([rows[0], ["d", 1]], 0, 2), -1);
+});
+
+test("importar: alerta data fora do mes da aba ou do ano do arquivo", () => {
+  const { finMarcarDatas } = createRequire(import.meta.url)("../fin-core.js");
+  const meses = ["Jan", "Fev", "Mar", "Abr"];
+  const l = (ano, mes, mesAba) => ({ ano, mes, mesAba });
+  const r = finMarcarDatas(
+    [l(2026, 1, 1), l(2026, 3, 4), l(2025, 1, 1), l(2026, 4, 4)],
+    meses,
+  );
+  assert.deepEqual(
+    r.map((x) => x.alerta),
+    [null, "data de Mar na aba de Abr", "ano 2025 em vez de 2026", null],
+  );
+  assert.deepEqual(finMarcarDatas([], meses), []);
+});

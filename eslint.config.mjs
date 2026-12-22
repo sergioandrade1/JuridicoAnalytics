@@ -47,6 +47,7 @@ export default [
         finGarImportPreparar: "readonly",
         finImportGrupos: "readonly",
         finFundirCom: "readonly",
+        finImportParse: "readonly",
         finImportRender: "readonly",
         finImportGravar: "readonly",
         finAbrirVinculo: "readonly",

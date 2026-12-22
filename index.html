@@ -2125,6 +2125,7 @@ function finExcelValor(v) {
 function finImportParse(wb) {
     const linhas = [];
     const ignoradas = [];
+    const pendentes = [];                           // previstos/atrasados: nao sao gravados
     const abasIgnoradas = [];
     const abasLidas = [];
     wb.SheetNames.forEach(nome => {
@@ -2142,19 +2143,23 @@ function finImportParse(wb) {
         }
         if (hIdx === -1) { abasIgnoradas.push(nome + ' (cabeçalho não encontrado)'); return; }
 
+        const ultimaComSaldo = finUltimaLinhaComSaldo(rows, hIdx, cols.saldo);
         let lidasNaAba = 0;
         for (let i = hIdx + 1; i < rows.length; i++) {
             const r = rows[i] || [];
             const dt = finExcelData(r[cols.data]);
             const valor = finExcelValor(r[cols.valor]);
             const mov = String(r[cols.mov] != null ? r[cols.mov] : '').trim().replace(/\s+/g, ' ');
+            if (ultimaComSaldo > -1 && i > ultimaComSaldo) {
+                if (mov || valor) pendentes.push({ aba: nome, linha: i + 1, movimento: mov, valor: valor,
+                    tipo: cols.tipo != null ? String(r[cols.tipo] != null ? r[cols.tipo] : '').trim() : '' });
+                continue;
+            }
             if (!dt || !valor) { if (mov) ignoradas.push(`${nome} linha ${i + 1}`); continue; }
             linhas.push({
                 aba: nome,
                 mesAba: mesAba,
-                // Divergencia entre o mes da aba e a data digitada na linha.
-                alerta: (dt.getMonth() + 1) !== mesAba
-                        ? `data de ${FIN_MESES[dt.getMonth()]} na aba de ${FIN_MESES[mesAba - 1]}` : null,
+                linha: i + 1,
                 data: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`,
                 ano: dt.getFullYear(),
                 mes: dt.getMonth() + 1,
@@ -2167,7 +2172,8 @@ function finImportParse(wb) {
         }
         abasLidas.push({ nome, mes: mesAba, qtd: lidasNaAba });
     });
-    return { linhas, ignoradas, abasIgnoradas, abasLidas };
+    finMarcarDatas(linhas, FIN_MESES);
+    return { linhas, ignoradas, pendentes, abasIgnoradas, abasLidas };
 }
 
 // ---------- AGRUPAMENTO DA CONCILIACAO ----------
@@ -2290,19 +2296,32 @@ function finVinculoIniciar(linhas) {
     });
 }
 
+// Lista recolhivel da previa: texto ja escapado aqui, uma linha por item.
+function finImportLista(titulo, itens, texto, aberta) {
+    if (!itens.length) return '';
+    return `<details class="fin-import-lista mt-2 text-xs rounded-lg p-3 border border-amber-200 bg-amber-50 text-amber-700"${aberta ? ' open' : ''}>
+        <summary class="cursor-pointer font-semibold">${titulo}</summary>
+        <ul class="mt-2 space-y-0.5 max-h-64 overflow-y-auto">${itens.map(l => `<li>${sanitize(texto(l))}</li>`).join('')}</ul>
+    </details>`;
+}
+
 // O import so confere e grava: nao pede decisao de nome. O vinculo com parceiro
 // e feito depois, no Painel de Parcerias.
 function finImportRender() {
-    const { linhas, ignoradas, abasLidas = [], abasIgnoradas = [] } = FIN.importBuffer;
+    const { linhas, ignoradas, pendentes = [], abasLidas = [], abasIgnoradas = [] } = FIN.importBuffer;
     const resumo = document.getElementById('fin-import-resumo');
     const box = document.getElementById('fin-import-confirmar');
-    const divergentes = linhas.filter(l => l.alerta).length;
+    const divergentes = linhas.filter(l => l.alerta);
+    const dataBR = d => d.split('-').reverse().join('/');
     const deParceria = linhas.filter(l => finCategoriaDeParceria(l.categoria)).length;
     resumo.innerHTML = `<b>${linhas.length}</b> lançamentos lidos em ${abasLidas.length} aba(s) de mês.`
         + (abasLidas.length ? `<div class="text-[11px] text-slate-500 mt-1">Abas lidas: ${abasLidas.map(a => `${sanitize(a.nome)} (${a.qtd})`).join(' · ')}</div>` : '')
         + (abasIgnoradas.length ? `<div class="text-[11px] text-slate-400 mt-0.5">Abas fora do padrão de mês, ignoradas: ${abasIgnoradas.map(sanitize).join(' · ')}</div>` : '')
-        + (ignoradas.length ? ` <span class="text-amber-600">${ignoradas.length} linha(s) sem data ou valor foram ignoradas.</span>` : '')
-        + (divergentes ? ` <span class="text-amber-600">${divergentes} linha(s) com data fora do mês da aba — a data da linha prevalece.</span>` : '');
+        + finImportLista(`${ignoradas.length} linha(s) sem data ou valor não serão gravadas`, ignoradas, l => l)
+        + finImportLista(`${divergentes.length} lançamento(s) com data que não combina com a aba. A data da linha prevalece: corrija na planilha e escolha o arquivo de novo`, divergentes,
+            l => `${l.aba.trim()}, linha ${l.linha}: ${dataBR(l.data)} · ${l.movimento} · ${finBRL(l.valor)} (${l.alerta})`, true)
+        + finImportLista(`${pendentes.length} linha(s) depois do último saldo da aba (previstos ou atrasados) não serão gravadas`, pendentes,
+            l => `${l.aba.trim()}, linha ${l.linha}: ${l.tipo || 'sem tipo'} · ${l.movimento} · ${finBRL(l.valor)}`);
     resumo.classList.remove('hidden');
     box.innerHTML = `<div class="text-[11px] text-slate-500">Todos os lançamentos entram no Fluxo de Caixa. Os ${deParceria} de Parceria Jurídica e Honorários Fixos ficam <b>aguardando vínculo</b> no Painel de Parcerias, onde você junta as grafias e escolhe o parceiro.</div>
         <button onclick="finImportGravar()" class="w-full py-3 bg-[#960018] hover:bg-[#7d0014] text-white text-sm font-bold rounded-xl transition-colors flex items-center justify-center gap-2">
@@ -2689,6 +2708,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             };
             reader.readAsArrayBuffer(file);
+            e.target.value = '';                    // permite reescolher o mesmo arquivo corrigido
         });
     }
 });
