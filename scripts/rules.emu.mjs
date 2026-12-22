@@ -1,7 +1,9 @@
 // Testes de docs/firestore.rules (bloco audiencias) no emulador do Firestore.
 // Uso: npm run test:rules (precisa de Java; baixa o emulador na 1a vez).
 import test, { before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import {
   initializeTestEnvironment,
   assertFails,
@@ -16,7 +18,12 @@ import {
   deleteDoc,
   collection,
   serverTimestamp,
+  writeBatch,
 } from "firebase/firestore";
+
+const { pauImportarPlanilha } = createRequire(import.meta.url)(
+  "../pauta-core.js",
+);
 
 const EMAIL = "adv@escritorio.test";
 let env;
@@ -152,4 +159,61 @@ test("validacao: campos, valores e tamanhos", async () => {
   await assertSucceeds(
     addDoc(c, { ...nova(), processo: "9".repeat(60), obs: "x".repeat(2000) }),
   );
+});
+
+test("importacao em lote: linhas convertidas da planilha passam nas regras", async () => {
+  const cab = [
+    "Nº Processo",
+    "Vara",
+    "horário",
+    "Empresa",
+    "Data ",
+    "Tipo ",
+    "Advogado ",
+  ];
+  const linhas = [
+    cab,
+    [
+      "0000828-92.2026.5.06.0001 (M)",
+      "1ª Recife",
+      0.4305555555555556,
+      "Federal (estratégico)",
+      46370,
+      "Instrução (presencial)",
+      "Bruna Aquino",
+      "ok",
+    ],
+    [
+      "0000116-23.2024.5.13.0341",
+      "CEJUSC",
+      " 9:15 (REC 9:10)",
+      "HCP",
+      "15/12/2026",
+      "Conciliação (híbrida)",
+      "Conciliado",
+      "Fulano",
+    ],
+    [
+      "0000117-23.2024.5.06.0341",
+      "CEJUSC",
+      "10:00",
+      "Locar",
+      46371,
+      "Razões finais",
+      46450.35416666666,
+    ],
+  ];
+  const { audiencias } = pauImportarPlanilha([{ nome: "s", linhas }]);
+  assert.equal(audiencias.length, 3);
+  const d = db("ok");
+  const lote = writeBatch(d);
+  audiencias.forEach((h) =>
+    lote.set(doc(collection(d, "audiencias")), {
+      ...h,
+      criadoPor: EMAIL,
+      atualizadoPor: EMAIL,
+      atualizadoEm: serverTimestamp(),
+    }),
+  );
+  await assertSucceeds(lote.commit());
 });

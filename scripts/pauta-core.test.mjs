@@ -113,3 +113,170 @@ test("validar barra textos acima do limite das regras do Firestore", () => {
   const ok = P.pauValidar({ ...base, processo: "9".repeat(60) });
   assert.deepEqual(ok.erros, []);
 });
+
+test("importar: tipo e modalidade com grafias da planilha", () => {
+  const t = (v) => P.pauLerTipo(v);
+  assert.deepEqual(t("U N A ( telepresencial)"), {
+    tipo: "UNA",
+    modalidade: "telepresencial",
+    obs: "",
+  });
+  assert.equal(t("Incial (presencial)").tipo, "Inicial");
+  assert.equal(t("Unstrução").tipo, "Instrução");
+  assert.equal(t("Instruçao").tipo, "Instrução");
+  assert.equal(t("Razões finais (telepresencial)").tipo, "Razões Finais");
+  assert.equal(
+    t("Tentativa de conciliação (telepresencial)").tipo,
+    "Conciliação",
+  );
+  assert.deepEqual(t("Conciliação (híbrida)"), {
+    tipo: "Conciliação",
+    modalidade: "presencial",
+    obs: "Híbrida",
+  });
+  assert.equal(t("sentença").tipo, "");
+  assert.equal(t("Audiência Telepresencial").tipo, "");
+});
+
+test("importar: hora, empresa e anotacoes", () => {
+  assert.deepEqual(P.pauLerHora(0.385416666666667), {
+    hora: "09:15",
+    resto: "",
+  });
+  assert.deepEqual(P.pauLerHora(" 9:15 (REC 9:10)"), {
+    hora: "09:15",
+    resto: "(REC 9:10)",
+  });
+  assert.equal(P.pauLerHora("").hora, "");
+  assert.deepEqual(P.pauLerEmpresa("Locar (relevante)"), {
+    reclamada: "Locar",
+    prioridade: "relevante",
+  });
+  assert.deepEqual(P.pauLerEmpresa("Federal (estratégico)"), {
+    reclamada: "Federal",
+    prioridade: "estrategico",
+  });
+  assert.equal(
+    P.pauLerEmpresa("Trapiche (rural)").reclamada,
+    "Trapiche (rural)",
+  );
+  assert.deepEqual(P.pauLerAnotacao("ok"), { status: "", obs: "" });
+  assert.equal(P.pauLerAnotacao("Conciliado ").status, "realizada");
+  assert.equal(P.pauLerAnotacao("Arquivado").status, "cancelada");
+  assert.deepEqual(P.pauLerAnotacao(46450.354166666664), {
+    status: "adiada",
+    obs: "Redesignada para 04/03/2027 08:30",
+  });
+  assert.equal(
+    P.pauLerAnotacao("REDESIGNADA PARA DIA 24/02/2027").status,
+    "adiada",
+  );
+  assert.equal(P.pauLerAnotacao(""), null);
+});
+
+test("importar: planilha semanal com cabecalho por dia", () => {
+  const cab = [
+    "",
+    "Nº Processo",
+    "Vara",
+    "horário",
+    "Empresa",
+    "Data ",
+    "Tipo ",
+    "Advogado ",
+  ];
+  const linhas = [
+    ["", "Pauta de Audiência 14/12/2026 a 18/12/2026"],
+    ["", "Segunda"],
+    cab,
+    ["", "", "", "", "", "audiência", "audiência", "designado"],
+    [
+      "",
+      "0000828-92.2026.5.06.0001",
+      "1ª Recife",
+      0.43055555555555558,
+      "Federal (estratégico)",
+      46370,
+      "Instrução (presencial)",
+      "Bruna Aquino",
+      "ok",
+    ],
+    [
+      "",
+      "0000116-23.2024.5.13.0341 (M)",
+      "CEJUSC",
+      "10:35",
+      "HCP",
+      "15/12/2026",
+      "U N A",
+      "Conciliado",
+      "Fulano",
+    ],
+    ["", "0000116-23.2024.5.13.0341", "CEJUSC", "10:35", "HCP", 46371, "U N A"],
+    ["", "Ricardo Mota - Fora"],
+    [
+      "",
+      "0000949-67.2026.5.11.0006",
+      "6ª Manaus",
+      "",
+      "Amorim",
+      46371,
+      "sentença",
+    ],
+    [
+      "",
+      "0000950-67.2026.5.11.0006",
+      "6ª Manaus",
+      "9:00",
+      "Amorim",
+      46371,
+      "sentença",
+    ],
+  ];
+  const r = P.pauImportarPlanilha([{ nome: "sem", linhas }]);
+  assert.equal(r.audiencias.length, 2);
+  const [a, b] = r.audiencias;
+  assert.deepEqual(
+    [
+      a.data,
+      a.hora,
+      a.tipo,
+      a.modalidade,
+      a.reclamada,
+      a.prioridade,
+      a.uf,
+      a.advogado,
+      a.status,
+    ],
+    [
+      "2026-12-14",
+      "10:20",
+      "Instrução",
+      "presencial",
+      "Federal",
+      "estrategico",
+      "PE",
+      "Bruna Aquino",
+      "agendada",
+    ],
+  );
+  assert.deepEqual(
+    [b.processo, b.data, b.status, b.advogado, b.uf, b.obs],
+    [
+      "0000116-23.2024.5.13.0341",
+      "2026-12-15",
+      "realizada",
+      "",
+      "PB",
+      "(M) · Conciliado · Fulano",
+    ],
+  );
+  assert.deepEqual(
+    r.rejeitadas.map((x) => [x.linha, x.motivo]),
+    [
+      [7, "repetida na planilha"],
+      [9, "sem horário"],
+      [10, 'tipo não reconhecido: "sentença"'],
+    ],
+  );
+});

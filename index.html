@@ -533,6 +533,7 @@
             <select id="pau-f-status" onchange="pauRender()" class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm"></select>
             <select id="pau-f-tipo" onchange="pauRender()" class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1.5 text-sm"></select>
             <button onclick="pauNova()" class="py-1.5 px-3 text-sm font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-700"><i class="fa-solid fa-plus mr-1"></i>Nova audiência</button>
+            <label class="py-1.5 px-3 text-sm font-semibold rounded-lg border border-slate-200 text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-50"><i class="fa-solid fa-file-import mr-1"></i>Importar planilha<input id="pau-import-file" type="file" accept=".xls,.xlsx" class="hidden" onchange="pauImportarArquivo(this)"></label>
             <button onclick="pauCarregar()" class="py-1.5 px-3 text-xs font-semibold rounded-lg border border-slate-200 text-slate-600 dark:text-slate-300" title="Atualizar"><i class="fa-solid fa-rotate"></i></button>
           </div>
           <div id="pau-janelas" class="flex flex-wrap gap-2"></div>
@@ -548,6 +549,18 @@
           </div>
           <p class="text-xs text-slate-400">Os filtros da aba Pauta também valem aqui.</p>
           <div id="pau-cal" class="grid grid-cols-7 rounded-xl overflow-hidden brand-card"></div>
+        </div>
+        <div id="pau-import-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6">
+            <h3 class="font-bold text-lg text-slate-800 dark:text-white mb-1">Importar pauta da planilha</h3>
+            <p class="text-xs text-slate-400 mb-3">Confira antes de gravar. Nada é gravado até você confirmar.</p>
+            <div id="pau-import-resumo"></div>
+            <p id="pau-import-msg" class="text-xs text-slate-600 mt-3"></p>
+            <div class="flex gap-2 mt-4">
+              <button onclick="pauImportarFechar()" class="ml-auto py-2 px-4 text-sm rounded-lg border border-slate-200 text-slate-600 dark:text-slate-300">Cancelar</button>
+              <button id="pau-import-gravar" onclick="pauImportarGravar()" class="py-2 px-4 text-sm font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-700 disabled:opacity-40">Gravar audiências novas</button>
+            </div>
+          </div>
         </div>
         <div id="pau-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
