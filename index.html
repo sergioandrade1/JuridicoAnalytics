@@ -2183,6 +2183,7 @@ function finImportParse(wb) {
 // lancamento — some apenas da tela de decisao.
 function finNomeBase(mov) {
     let s = String(mov || '').split('(')[0];
+    s = s.replace(/[\s-]+HCP\b.*$/i, '');           // HCP e cliente, nao sobrenome ("Mariana Leal HCP -Igarassu")
     s = s.split(/\s+[-–]\s+/)[0];
     return s.replace(/\s+/g, ' ').trim();
 }
@@ -2227,7 +2228,8 @@ const FIN_CORRECOES_NOME = {
     'ricardo mota': 'ricardo',                // fusao no sentido inverso
     'ricardo oliveira': 'ricardo',
     'mariana': 'mariana leal',                // contrato Fink/FK e o mesmo o ano todo
-    'marina': 'marina baltar'
+    'marina': 'marina baltar',
+    'cecilia': 'cecilia pinheiro ramos'       // um nome so no Painel Parcerias da planilha
     // Roberta Almeida e Roberta Pontes sao advogadas distintas: nao fundir.
 };
 
@@ -2296,6 +2298,57 @@ function finVinculoIniciar(linhas) {
     });
 }
 
+// Parceiro cadastrado de cada nome final do buffer: { chave final: id }. Inclui o
+// destino das correcoes e decisoes salvas mesmo que ele nao apareca no arquivo
+// ("Bruna" num mes sem nenhum "Bruna Aquino").
+function finParceirosDoVinculo() {
+    const { grupos } = FIN.vinculo;
+    const fundir = finMapaFusao(), salvas = finFusoesSalvas();
+    const porNome = {}, grafias = {}, res = {};
+    FIN.parceiros.forEach(p => { porNome[finNormAscii(p.nome)] = p.id; });   // inativo tambem: tem historico
+    Object.keys(grupos).forEach(k => {
+        const f = fundir(k);
+        const destino = salvas[k] != null ? salvas[k] : FIN_CORRECOES_NOME[k];
+        (grafias[f] = grafias[f] || []).push(k);
+        if (destino) grafias[f].push(destino);
+    });
+    Object.keys(grafias).forEach(f => { res[f] = finParceiroPorGrafias(f, grafias[f], porNome); });
+    return res;
+}
+
+// Depois do import: vincula sozinho os nomes que ja tem parceiro cadastrado. O
+// resto continua aguardando no Painel. Devolve quantos vinculou.
+async function finVincularConhecidos(importId) {
+    const linhas = finPendentesDeVinculo().filter(l => l.aba === importId);
+    if (!linhas.length || !FIN.parceiros.length) return 0;
+    finVinculoIniciar(linhas);
+    const ids = finParceirosDoVinculo(), fundir = finMapaFusao();
+    finFecharVinculo();
+    const alvoDe = l => ids[fundir(finChaveGrupo(l.movimento))] || '';
+    return finGravarVinculos(linhas.filter(alvoDe), alvoDe, 'fin-import-status');
+}
+
+// Grava parceiroId/parceiroNome em lotes; alvoDe(linha) = id do parceiro.
+async function finGravarVinculos(vincular, alvoDe, statusId) {
+    let feitas = 0;
+    for (const lote of finLotesPorParceiro(vincular, alvoDe, 400, 12)) {
+        const batch = FIN.db.batch();
+        lote.forEach(l => {
+            const p = finParceiroById(alvoDe(l));
+            batch.update(FIN.db.collection('lancamentos').doc(l.id), {
+                parceiroId: p.id,
+                parceiroNome: p.nome,
+                atualizadoEm: firebase.firestore.FieldValue.serverTimestamp(),
+                atualizadoPor: FIN.user ? FIN.user.email : null
+            });
+        });
+        await batch.commit();
+        feitas += lote.length;
+        finMsg(statusId, `Vinculando… ${feitas} de ${vincular.length}.`, 'alerta');
+    }
+    return feitas;
+}
+
 // Lista recolhivel da previa: texto ja escapado aqui, uma linha por item.
 function finImportLista(titulo, itens, texto, aberta) {
     if (!itens.length) return '';
@@ -2323,7 +2376,7 @@ function finImportRender() {
         + finImportLista(`${pendentes.length} linha(s) depois do último saldo da aba (previstos ou atrasados) não serão gravadas`, pendentes,
             l => `${l.aba.trim()}, linha ${l.linha}: ${l.tipo || 'sem tipo'} · ${l.movimento} · ${finBRL(l.valor)}`);
     resumo.classList.remove('hidden');
-    box.innerHTML = `<div class="text-[11px] text-slate-500">Todos os lançamentos entram no Fluxo de Caixa. Os ${deParceria} de Parceria Jurídica e Honorários Fixos ficam <b>aguardando vínculo</b> no Painel de Parcerias, onde você junta as grafias e escolhe o parceiro.</div>
+    box.innerHTML = `<div class="text-[11px] text-slate-500">Todos os lançamentos entram no Fluxo de Caixa. Os ${deParceria} de Parceria Jurídica e Honorários Fixos são vinculados sozinhos quando o parceiro já está cadastrado; os outros ficam <b>aguardando vínculo</b> no Painel de Parcerias.</div>
         <button onclick="finImportGravar()" class="w-full py-3 bg-[#960018] hover:bg-[#7d0014] text-white text-sm font-bold rounded-xl transition-colors flex items-center justify-center gap-2">
             <i class="fa-solid fa-database"></i> Gravar ${linhas.length} lançamentos no Firestore
         </button>`;
@@ -2412,10 +2465,8 @@ function finImportRenderConciliacao() {
 
     // Pre-seleciona quando o nome bate com um parceiro ja cadastrado; senao,
     // ja deixa marcado para criar — e o caso da primeira migracao.
-    box.querySelectorAll('.fin-map').forEach(sel => {
-        const p = FIN.parceiros.find(x => finNormAscii(x.nome) === sel.dataset.chave);
-        sel.value = p ? p.id : '__novo__';
-    });
+    const conhecidos = finParceirosDoVinculo();
+    box.querySelectorAll('.fin-map').forEach(sel => { sel.value = conhecidos[sel.dataset.chave] || '__novo__'; });
 }
 
 // Fusao manual em qualquer direcao (inclusive nome completo dentro do curto,
@@ -2511,10 +2562,22 @@ async function finImportGravar() {
             gravadas += lote.length;
             finMsg('fin-import-status', `Gravando… ${gravadas} de ${linhas.length}.`, 'alerta');
         }
-        finMsg('fin-import-status', `Pronto. ${linhas.length} lançamentos gravados (lote <code>${importId}</code>). Os de parceria e honorário aguardam vínculo no Painel de Parcerias.`, 'ok');
         document.getElementById('fin-import-confirmar').classList.add('hidden');
         FIN.importBuffer = null;
-        await finLoadAno();
+        // A partir daqui os lancamentos ja estao gravados: uma falha no vinculo
+        // nao pode parecer falha do import, senao a pessoa importa de novo.
+        let vinculo = '';
+        try {
+            await finLoadAno();
+            const feitas = await finVincularConhecidos(importId);
+            if (feitas) await finLoadAno();
+            const faltam = finPendentesDeVinculo().filter(l => l.aba === importId).length;
+            vinculo = ` ${feitas} já vinculados aos parceiros cadastrados; ${faltam} aguardam vínculo no Painel de Parcerias.`;
+        } catch (e) {
+            console.error(e);
+            vinculo = ' O vínculo automático falhou (' + sanitize(e.message) + '): <b>não importe de novo</b>, use "Vincular parceiros" no Painel de Parcerias.';
+        }
+        finMsg('fin-import-status', `Pronto. ${linhas.length} lançamentos gravados (lote <code>${importId}</code>).${vinculo}`, 'ok');
     } catch (e) {
         console.error(e);
         finMsg('fin-import-status', 'Erro na importação: ' + e.message, 'erro');
@@ -2582,23 +2645,9 @@ async function finVinculoGravar() {
         }
         await finLoadParceiros();
 
-        const lotes = finLotesPorParceiro(vincular, alvoDe, 400, 12);
-        let feitas = 0;
-        for (const lote of lotes) {
-            const batch = FIN.db.batch();
-            lote.forEach(l => {
-                const p = finParceiroById(alvoDe(l));
-                batch.update(FIN.db.collection('lancamentos').doc(l.id), {
-                    parceiroId: p.id,
-                    parceiroNome: p.nome,
-                    atualizadoEm: firebase.firestore.FieldValue.serverTimestamp(),
-                    atualizadoPor: FIN.user ? FIN.user.email : null
-                });
-            });
-            await batch.commit();
-            feitas += lote.length;
-            finMsg('fin-vinculo-status', `Vinculando… ${feitas} de ${vincular.length}.`, 'alerta');
-        }
+        const feitas = await finGravarVinculos(vincular, alvoDe, 'fin-vinculo-status');
+        // Fusoes confirmadas passam a valer sozinhas nos proximos imports.
+        Object.keys(FIN.vinculo.fusoes).forEach(k => finLembrarFusao(k, FIN.vinculo.fusoes[k]));
         finFecharVinculo();
         await finLoadAno();
         finMsg('fin-vinculo-status', `Pronto. ${feitas} lançamentos vinculados.`, 'ok');

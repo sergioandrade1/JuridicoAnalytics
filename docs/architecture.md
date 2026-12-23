@@ -34,6 +34,8 @@ Os lançamentos de Parceria Jurídica (2.02.001) e Honorários Fixos (2.02.002) 
 
 **As regras do Firestore precisam aceitar `lancamentos` de parceria com `parceiroId` nulo (import) e `update` de `parceiroId`/`parceiroNome` (vínculo).** As regras não estão no repositório; confira no console do Firebase antes de usar em produção.
 
+Logo após gravar, `finVincularConhecidos` vincula sozinho os lançamentos do lote cujo nome (com correções e fusões) já tem parceiro cadastrado; nome novo ou ambíguo continua aguardando no Painel. "HCP" depois do nome é cliente e é descartado em `finNomeBase`. Se só o vínculo falhar, os lançamentos já estão gravados: não se deve importar de novo.
+
 As decisões de fusão (juntar em / caixinhas) ficam em `localStorage` (`fin-fusoes-v1`) e são reaplicadas nos próximos vínculos; "não fundir" também é lembrado.
 
 Após gravar, a aba Importar planilha lista os imports do ano carregado (`importId`) com "Remover import" (`finRemoverLote`): apaga só os lançamentos do lote, em batches de 400; parceiros criados no import permanecem. Depende de as regras do Firestore permitirem `delete` em `lancamentos`.

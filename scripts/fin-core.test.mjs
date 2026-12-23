@@ -292,3 +292,20 @@ test("importar: alerta data fora do mes da aba ou do ano do arquivo", () => {
   );
   assert.deepEqual(finMarcarDatas([], meses), []);
 });
+
+test("vinculo: parceiro pelo nome final ou por grafia sem ambiguidade", () => {
+  const { finParceiroPorGrafias } = createRequire(import.meta.url)(
+    "../fin-core.js",
+  );
+  const porNome = { "ricardo mota": "r", "ana lima": "a1", "ana reis": "a2" };
+  assert.equal(finParceiroPorGrafias("ricardo mota", [], porNome), "r");
+  assert.equal(
+    finParceiroPorGrafias("ricardo", ["ricardo", "ricardo mota"], porNome),
+    "r",
+  );
+  assert.equal(
+    finParceiroPorGrafias("ana", ["ana lima", "ana reis"], porNome),
+    null,
+  );
+  assert.equal(finParceiroPorGrafias("x", ["x"], porNome), null);
+});

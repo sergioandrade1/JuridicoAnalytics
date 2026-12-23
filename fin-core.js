@@ -211,6 +211,16 @@ function finMarcarDatas(linhas, meses) {
     return linhas;
 }
 
+// Parceiro ja cadastrado para um nome: vale o nome final (depois das fusoes); se
+// ele nao esta cadastrado, vale outra grafia do mesmo nome, desde que todas
+// apontem para um parceiro so. Na duvida devolve null e a pessoa decide.
+// porNome = { nome normalizado: id }.
+function finParceiroPorGrafias(chaveFinal, grafias, porNome) {
+    if (porNome[chaveFinal]) return porNome[chaveFinal];
+    const ids = new Set((grafias || []).map(g => porNome[g]).filter(Boolean));
+    return ids.size === 1 ? ids.values().next().value : null;
+}
+
 // Divide itens em lotes de gravacao. As regras do Firestore fazem exists() no
 // parceiro de cada lancamento e um lote aceita poucas consultas de regra (20,
 // contando o perfil do usuario), entao cada lote limita tambem a quantidade de
@@ -232,5 +242,5 @@ function finLotesPorParceiro(itens, parceiroDe, maxTamanho, maxParceiros) {
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { FIN_PLANO, FIN_CONTAS, finTipoDaConta, finSinal, finCalcSaldos, finCodigoConta, finTipoCasaConta, finFluxoMensal, finGarantiaResumo, finGarantiaParse, finUltimaLinhaComSaldo, finMarcarDatas, finLotesPorParceiro };
+    module.exports = { FIN_PLANO, FIN_CONTAS, finTipoDaConta, finSinal, finCalcSaldos, finCodigoConta, finTipoCasaConta, finFluxoMensal, finGarantiaResumo, finGarantiaParse, finUltimaLinhaComSaldo, finMarcarDatas, finParceiroPorGrafias, finLotesPorParceiro };
 }

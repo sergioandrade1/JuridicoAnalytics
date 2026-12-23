@@ -457,6 +457,51 @@ try {
     "OK: vinculo no Painel junta grafias e deixa o resto sem parceiro",
   );
 
+  // 8e) Reimportar: quem ja tem parceiro e vinculado sozinho; nome novo aguarda
+  const reimp = await page.evaluate(async () => {
+    const col = window.__store.lancamentos;
+    const criados = Object.values(window.__store.parceiros).map((p) => p.nome);
+    Object.keys(col).forEach((k) => delete col[k]);
+    const cat = FIN_CATEGORIAS_PARCERIA[0];
+    const mk = (movimento, categoria) => ({
+      data: "2026-01-05",
+      ano: 2026,
+      mes: 1,
+      tipo: "Saída",
+      movimento,
+      categoria,
+      valor: 10,
+    });
+    FIN.importBuffer = {
+      linhas: [
+        mk("Mariana Leal HCP -Igarassu (nov)", cat),
+        mk("Mariana (Fink)", cat), // correcao conhecida, sem "Mariana Leal" no arquivo
+        mk("Fulano Novo", cat),
+        mk("Mariana Leal (tapete)", "2.01.003 - Contabilidade"),
+      ],
+      ignoradas: [],
+    };
+    finImportRender();
+    await finImportGravar();
+    const parc = {};
+    Object.values(col).forEach((d) => (parc[d.descricao] = d.parceiroNome));
+    return {
+      criados,
+      parc,
+      status: document.getElementById("fin-import-status").textContent,
+    };
+  });
+  assert.ok(reimp.criados.includes("Mariana Leal"));
+  assert.ok(!reimp.criados.some((n) => /HCP/.test(n)));
+  assert.deepEqual(reimp.parc, {
+    "Mariana Leal HCP -Igarassu (nov)": "Mariana Leal",
+    "Mariana (Fink)": "Mariana Leal",
+    "Fulano Novo": null,
+    "Mariana Leal (tapete)": null,
+  });
+  assert.match(reimp.status, /2 já vinculados.*1 aguardam/);
+  console.log("OK: reimportar vincula sozinho os parceiros cadastrados");
+
   // 8b) Remover import: apaga so os lancamentos do lote, manual fica
   const lote = await page.evaluate(async () => {
     const col = window.__store.lancamentos;
