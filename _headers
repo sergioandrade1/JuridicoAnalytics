@@ -11,3 +11,7 @@
   Cache-Control: no-cache, must-revalidate
 /fin-core.js
   Cache-Control: no-cache, must-revalidate
+/previsao-core.js
+  Cache-Control: no-cache, must-revalidate
+/previsao.js
+  Cache-Control: no-cache, must-revalidate

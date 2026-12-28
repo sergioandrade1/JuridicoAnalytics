@@ -17,7 +17,7 @@
 16 avisos (antes 34): 7 `no-unused-vars` em `catch(e)`, 4 `no-empty` (catches vazios do legado), 1 `max-lines` (`app.js`, 523 linhas) e 4 candidatos a codigo morto em `app.js` (`isDark`, `openPrazoModal`, `openFluxoDetailModal`, `activeLawyerTab`). Os 18 falsos positivos de globais usados pelo HTML sairam pela diretiva `/* exported */`. Plano: remover os candidatos mortos apos conferir no navegador; trocar `catch(e){}` por `catch{}` quando a linha for tocada.
 
 ## Estrategia de testes
-`npm test` cobre configuracao e a logica de `fin-core.js`; `npm run test:ui` cobre o financeiro com Firestore falso. Cobrir logica extraida do legado conforme for refatorada.
+`npm test` cobre configuracao e a logica de `fin-core.js` e `previsao-core.js`; `npm run test:ui` cobre o financeiro com Firestore falso. Cobrir logica extraida do legado conforme for refatorada.
 
 ## Revisao de seguranca
 Prompt reutilizavel em `docs/prompts/security-review.md` (fonte: toolkit, prompt 13, revisao registrada no topo do arquivo). Modo padrao: baseline do repositorio; para um diff, informe base e head. Somente leitura; relatorio privado fora do repositorio; nao corrige sozinho. `differential-review` nao instalado: usar rastreamento manual.

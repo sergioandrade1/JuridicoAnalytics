@@ -6,7 +6,14 @@ import globals from "globals";
 export default [
   js.configs.recommended,
   {
-    files: ["app.js", "fin-core.js", "pauta-core.js", "pauta.js"],
+    files: [
+      "app.js",
+      "fin-core.js",
+      "pauta-core.js",
+      "pauta.js",
+      "previsao-core.js",
+      "previsao.js",
+    ],
     languageOptions: {
       sourceType: "script",
       globals: {
@@ -31,12 +38,23 @@ export default [
   },
   {
     // page.evaluate() roda no navegador, entao enxerga estes globais.
-    files: ["scripts/fin-ui.mjs", "scripts/pauta-ui.mjs"],
+    files: [
+      "scripts/fin-ui.mjs",
+      "scripts/pauta-ui.mjs",
+      "scripts/previsao-ui.mjs",
+    ],
     languageOptions: {
       globals: {
         ...globals.node,
         ...globals.browser,
         finOnTab: "readonly",
+        finBaixarPrevisto: "readonly",
+        finSetAno: "readonly",
+        finCalcPainel: "readonly",
+        PREV: "readonly",
+        prevCarregar: "readonly",
+        prevGravar: "readonly",
+        prevSalvarSaldos: "readonly",
         finRenderFluxo: "readonly",
         finFluxoToggleTudo: "readonly",
         finLoadAno: "readonly",

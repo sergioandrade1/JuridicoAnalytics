@@ -5,6 +5,7 @@
 - `fin-core.js`: regras puras do financeiro (plano de contas real, tipo pela conta, sinal, saldo corrente Fluxo de Caixa Mensal e Conta Garantida), testadas em Node. Para mudar uma conta, edite `FIN_PLANO`.
 - `pauta-core.js`: regras puras da Pauta de Audiencias (listas, validacao, filtros, janelas, grade do mes), testadas em Node.
 - `pauta.js`: tela da Pauta (abas `pau-*`, formulario, Firestore). Carrega depois do script inline: reaproveita `finInitFirebase`/`FIN` e embrulha `switchTab`.
+- `previsao-core.js` / `previsao.js`: regras puras e tela da aba Preparar ano (previstos do financeiro).
 - `style.css`: estilos complementares ao Tailwind.
 - Dados: planilha importada em `localStorage` (`juridico_data_v10`); financeiro em Firestore.
 - Deploy: Netlify (`publish="."`), cache `no-cache` em `_headers`.
@@ -21,6 +22,16 @@ Saldo corrente: só Entrada soma e Saída subtrai (Repasse, Despesa Conta PF, Re
 
 ## Financeiro: Fluxo de Caixa
 Aba "Fluxo de Caixa": conta × mês calculado de `finFluxoMensal`. Casa a conta pelo código (texto antes de " - "); cada linha soma só os tipos que a planilha soma (1.01–1.03 Entrada; 1.04 Espécie; 2.* Saída e Recebimento Repasse). Contas fora do plano ou tipos incompatíveis (ex.: vazio, Despesa Conta PF) aparecem em "Fora do plano / tipo incompatível", fora dos totais. O saldo corrente da lista só move com Entrada e Saída, como na planilha. Clique numa célula abre Lançamentos filtrado por conta e mês.
+
+## Financeiro: previstos e virada do ano
+Previsto e um documento de `lancamentos` com `previsto: true` (sem o campo = realizado, como todo o historico). Nao move o saldo atual nem entra no Painel de Parcerias ou no aviso de vinculo. Em Lancamentos aparece com selo e soma no "Saldo projetado"; no Fluxo entra enquanto "Incluir previstos" estiver marcado.
+
+- **Preparar ano** (`prevRecorrentes`): lista contas de Entrada/Saida que se repetiram em 3+ meses do ano anterior, ignorando mes, data, nota e parcela no texto. Vem marcadas so as ainda ativas no fim do ano; parceladas, exito, 13o, aportes etc. ficam desmarcadas. Valor sugerido: o do ultimo mes (ou a mediana dos totais mensais, se ha varios por mes). `prevGerar` pula o mes que ja tem a conta, entao gerar de novo nao duplica. O lote tem `importId` `previsao_{ano}_...` e pode ser desfeito em "Remover import".
+- **Baixa**: o botao de check abre o previsto para conferir data e valor; ao salvar vira realizado, sai do lote e guarda a `competencia` original.
+- **Planilha importada**: `prevSeparar` cobre o previsto quando ha um realizado da mesma conta no mes (mesmo movimento, parceiro ou valor); o previsto fica com selo "ja lancado" e sai da projecao. Nao de baixa E importe a mesma conta: seriam dois realizados.
+- **Saldo inicial**: o botao da aba grava o saldo final do ano anterior (e o devedor da Conta Garantida) em `configFinanceiro/{ano}`; repetir se o ano anterior mudar.
+
+As regras do Firestore ja aceitam os campos novos (`lancamentos` nao restringe chaves).
 
 ## Financeiro: Conta Garantida
 Coleção `contaGarantida` (um registro por dia: data, ano, mes, saldo, obs) e `garantiaInicial` em `configFinanceiro/{ano}`. O id do documento é a data (AAAA-MM-DD): salvar na mesma data corrige o registro, mesmo entre usuários. Redução do mês = saldo do mês anterior − saldo do mês (só quando os dois meses têm registro); o saldo do mês alimenta a linha "Saldo pendente conta garantida" do Fluxo. **As regras do Firestore precisam liberar `configFinanceiro` e `contaGarantida`.**

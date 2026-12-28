@@ -217,3 +217,27 @@ test("importacao em lote: linhas convertidas da planilha passam nas regras", asy
   );
   await assertSucceeds(lote.commit());
 });
+
+test("previsto: financeiro cria, da baixa e apaga; quem nao tem o modulo, nao", async () => {
+  const fin = env.authenticatedContext("fin", { email: EMAIL }).firestore();
+  const pauta = env.authenticatedContext("ok", { email: EMAIL }).firestore();
+  const d = {
+    data: "2027-01-10",
+    ano: 2027,
+    mes: 1,
+    valor: 100,
+    tipo: "Saída",
+    categoria: "2.01.008 - Energia Elétrica",
+    descricao: "Luz",
+    parceiroId: null,
+    previsto: true,
+    previstoChave: "x",
+    competencia: "2027-01",
+  };
+  await assertFails(setDoc(doc(pauta, "lancamentos/p1"), d));
+  await assertSucceeds(setDoc(doc(fin, "lancamentos/p1"), d));
+  await assertSucceeds(
+    updateDoc(doc(fin, "lancamentos/p1"), { previsto: false, valor: 95 }),
+  );
+  await assertSucceeds(deleteDoc(doc(fin, "lancamentos/p1")));
+});
