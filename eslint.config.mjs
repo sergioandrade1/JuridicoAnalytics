@@ -62,6 +62,7 @@ export default [
         finFluxoToggleTudo: "readonly",
         finLoadAno: "readonly",
         finEditLancamento: "readonly",
+        finResetLancamentoForm: "readonly",
         finLimparFiltros: "readonly",
         finGarImportGravar: "readonly",
         finRemoverLote: "readonly",

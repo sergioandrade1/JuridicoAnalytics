@@ -264,7 +264,35 @@ try {
   await page.evaluate(() => finEditLancamento("rr1"));
   await page.selectOption("#fin-lanc-categoria", "2.01.008 - Energia Elétrica");
   assert.equal(await page.inputValue("#fin-lanc-tipo"), "Recebimento Repasse");
-  console.log("OK: fora do plano, filtros e edicao");
+  // 7b) O tipo filtra as contas; trocar de lado limpa a conta incompativel
+  const contas = () =>
+    page.evaluate(() =>
+      [...document.getElementById("fin-lanc-categoria").options]
+        .map((o) => o.value[0])
+        .filter(Boolean),
+    );
+  await page.evaluate(() => finResetLancamentoForm());
+  assert.deepEqual([...new Set(await contas())], ["1", "2"]);
+  await page.selectOption("#fin-lanc-tipo", "Entrada");
+  assert.deepEqual([...new Set(await contas())], ["1"]);
+  await page.selectOption("#fin-lanc-categoria", "1.03.03 - Rendimento");
+  await page.selectOption("#fin-lanc-tipo", "Repasse");
+  assert.deepEqual([...new Set(await contas())], ["2"]);
+  assert.equal(await page.inputValue("#fin-lanc-categoria"), "");
+  // o tipo escolhido fica; Repasse -> Saída mantem a conta de despesa
+  const parceria = "2.02.001 - Parceria Jurídica";
+  await page.selectOption("#fin-lanc-categoria", parceria);
+  assert.equal(await page.inputValue("#fin-lanc-tipo"), "Repasse");
+  await page.selectOption("#fin-lanc-tipo", "Saída");
+  assert.equal(await page.inputValue("#fin-lanc-categoria"), parceria);
+  // editar lancamento antigo com conta fora do plano nao perde a conta
+  await page.evaluate(() => finEditLancamento("fora1"));
+  assert.equal(
+    await page.inputValue("#fin-lanc-categoria"),
+    "9.99.999 - Antiga",
+  );
+  await page.evaluate(() => finResetLancamentoForm());
+  console.log("OK: fora do plano, filtros, edicao e contas por tipo");
 
   // 8) Conta garantida: id = data (mesma data nunca duplica)
   assert.deepEqual(

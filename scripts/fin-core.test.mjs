@@ -292,3 +292,31 @@ test("importar: alerta data fora do mes da aba ou do ano do arquivo", () => {
   );
   assert.deepEqual(finMarcarDatas([], meses), []);
 });
+
+test("formulario: cada tipo oferece so as contas que combinam", () => {
+  const { finContaCombinaTipo } = createRequire(import.meta.url)(
+    "../fin-core.js",
+  );
+  const grupos = (tipo) =>
+    FIN_PLANO.filter((g) =>
+      g.contas.some((c) => finContaCombinaTipo(c, tipo)),
+    ).map((g) => g.grupo);
+  assert.deepEqual(grupos("Entrada"), [
+    "Receitas Diretas",
+    "Entradas Não Operacionais",
+    "Recuperações e Rendimentos",
+    "Receitas em Espécie",
+  ]);
+  assert.deepEqual(grupos("Espécie"), ["Receitas em Espécie"]);
+  const despesas = FIN_PLANO.filter((g) => g.tipo === "Saída").map(
+    (g) => g.grupo,
+  );
+  for (const t of [
+    "Saída",
+    "Repasse",
+    "Recebimento Repasse",
+    "Despesa Conta PF",
+  ])
+    assert.deepEqual(grupos(t), despesas, t);
+  assert.equal(grupos("").length, FIN_PLANO.length);
+});
