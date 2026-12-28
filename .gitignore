@@ -2,5 +2,6 @@
 *.bak
 *.bak-*
 .netlify/
+dist/
 node_modules/
 *-debug.log

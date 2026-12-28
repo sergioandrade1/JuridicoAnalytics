@@ -19,7 +19,7 @@ const types = {
 // Firestore em memoria, com a parte da API que o modulo usa.
 const FAKE_FIREBASE = `
 (function () {
-  const store = { parceiros: {}, lancamentos: {}, configFinanceiro: {}, contaGarantida: {} };
+  const store = { parceiros: {}, lancamentos: {}, configFinanceiro: {}, contaGarantida: {}, auditoria: {} };
   let n = 0;
   const snap = (col) => ({ docs: Object.entries(store[col]).map(([id, d]) => ({ id, data: () => d })) });
   const doc = (col, id) => ({
@@ -35,7 +35,7 @@ const FAKE_FIREBASE = `
     doc: (id) => doc(col, id || 'id' + (++n)),
   });
   const user = { email: 'teste@local' };
-  const auth = { currentUser: user, onAuthStateChanged: (cb) => cb(user), signOut: async () => {} };
+  const auth = { currentUser: user, onAuthStateChanged: (cb) => cb(user), signOut: async () => {}, setPersistence: async (p) => { window.__persistencia = p; } };
   const db = {
     collection,
     batch: () => {
@@ -51,7 +51,7 @@ const FAKE_FIREBASE = `
   window.__store = store;
   window.firebase = {
     apps: [], initializeApp() { this.apps.push(1); },
-    auth: () => auth,
+    auth: Object.assign(() => auth, { Auth: { Persistence: { SESSION: 'session' } } }),
     firestore: Object.assign(() => db, { FieldValue: { serverTimestamp: () => 'ts' } }),
   };
 })();`;
@@ -130,11 +130,20 @@ try {
   });
   await page.waitForTimeout(300);
 
-  // 1) Lista: 4 recorrentes, exito desmarcado, 3 x 12 previstos
+  // 1) 4 contas em 2 grupos, exito em Confira e desmarcado, 3 x 12 previstos
   assert.equal(await page.inputValue("#prev-ano"), "2027");
-  assert.equal(await page.locator("#prev-body tr").count(), 4);
-  assert.equal(await page.locator("#prev-body input:checked").count(), 3);
+  assert.equal(await page.locator("#prev-body tr[data-grupo]").count(), 4);
+  assert.equal(
+    await page.locator("#prev-body [data-grupo=fixa] input:checked").count(),
+    3,
+  );
   assert.match(await page.locator("#prev-resumo").innerText(), /36 previstos/);
+  const exito = page.locator("#prev-body [data-grupo=confira]");
+  assert.match(await exito.innerText(), /Êxito[\s\S]*costuma ser avulsa/);
+  // marcar e desmarcar pelo grupo muda o total
+  await page.evaluate(() => prevMarcarGrupo("confira", true));
+  assert.match(await page.locator("#prev-resumo").innerText(), /48 previstos/);
+  await page.evaluate(() => prevMarcarGrupo("confira", false));
   // ajuste do valor sobrevive a uma recarga da lista
   const luz = page.locator("#prev-body tr", { hasText: "Luz" });
   await luz.locator('input[aria-label="Valor"]').fill("250");

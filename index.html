@@ -6,14 +6,14 @@
     <title>Juridico Analytics - Gestão ADM</title>
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="apple-touch-icon" href="favicon.png">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js" integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS" crossorigin="anonymous"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js" integrity="sha384-SALc35EccAf6RzGw4iNsyj7kTPr33K7RoGzYu+7heZhT8s0GZouafRiCg1qy44AS" crossorigin="anonymous"></script>
 
     <script>
     // ── PROTEÇÃO: Anti-iframe ──
@@ -179,7 +179,7 @@
                     </div>
                     <div class="flex items-center gap-2.5">
                         <input type="checkbox" id="rememberMe" class="w-4 h-4 rounded cursor-pointer flex-shrink-0" style="accent-color:#cbd5e1">
-                        <label for="rememberMe" class="text-xs cursor-pointer select-none" style="color:rgba(203,213,225,.5)"><i class="fa-solid fa-shield-halved mr-1 text-[10px]" style="color:rgba(203,213,225,.35)"></i>Lembrar e-mail e senha</label>
+                        <label for="rememberMe" class="text-xs cursor-pointer select-none" style="color:rgba(203,213,225,.5)"><i class="fa-solid fa-shield-halved mr-1 text-[10px]" style="color:rgba(203,213,225,.35)"></i>Lembrar e-mail</label>
                     </div>
                     <button onclick="authStep1()" id="btn-login" class="w-full py-3 btn-silver rounded-xl transition-all flex items-center justify-center gap-2 font-bold mt-1">
                         <span>Verificar Acesso</span><i class="fa-solid fa-arrow-right" style="color:var(--petrol-deep)"></i>
@@ -811,7 +811,7 @@
               <div class="p-4 border-b border-slate-100 bg-[#960018]/5 flex flex-wrap justify-between items-center gap-3">
                   <div>
                       <h3 class="font-bold text-[#4A0404] text-base">Preparar ano</h3>
-                      <p class="text-[11px] text-slate-500 mt-0.5">Contas e recebimentos que se repetiram no ano anterior. Ajuste o valor, o dia e os meses, e lance como previstos. O ano anterior não é alterado.</p>
+                      <p class="text-[11px] text-slate-500 mt-0.5">Compara os meses do ano anterior e separa o que é fixo. Ajuste o valor, o dia e os meses, e lance como previstos. O ano anterior não é alterado.</p>
                   </div>
                   <select id="prev-ano" aria-label="Ano a preparar" onchange="prevCarregar()" class="fin-input-sm"></select>
               </div>
@@ -823,7 +823,7 @@
               <div class="overflow-x-auto custom-scrollbar max-h-[60vh]">
                   <table class="w-full text-sm text-left text-slate-600">
                       <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-100 sticky top-0">
-                          <tr><th class="px-3 py-3"><input type="checkbox" aria-label="Marcar todas" onchange="prevMarcarTodos(this.checked)"></th><th class="px-3 py-3">Conta</th><th class="px-3 py-3">Tipo</th><th class="px-3 py-3">Valor/mês</th><th class="px-3 py-3">Dia</th><th class="px-3 py-3">Meses</th></tr>
+                          <tr><th class="px-3 py-3"></th><th class="px-3 py-3">Conta</th><th class="px-3 py-3">Tipo</th><th class="px-3 py-3">Mês a mês</th><th class="px-3 py-3">Por que caiu aqui</th><th class="px-3 py-3">Valor/mês</th><th class="px-3 py-3">Dia</th><th class="px-3 py-3">Meses</th></tr>
                       </thead>
                       <tbody id="prev-body" class="divide-y divide-slate-100"></tbody>
                   </table>
@@ -1101,7 +1101,8 @@ const FIN = {
     parceiros: [],      // todos os parceiros
     lancamentos: [],    // apenas do ano selecionado
     importBuffer: null,
-    vinculo: null
+    vinculo: null,
+    fusoes: {}          // grafias juntadas (configFinanceiro/nomes)
 };
 
 // ---------- helpers ----------
@@ -1259,6 +1260,8 @@ async function finLoadConfig() {
             FIN.saldoInicial = Number(d.data().saldoInicial) || 0;
             FIN.garantiaInicial = Number(d.data().garantiaInicial) || 0;
         }
+        const nomes = await FIN.db.collection('configFinanceiro').doc('nomes').get();
+        FIN.fusoes = (nomes.exists && nomes.data().fusoes) || {};
         finMsg('fin-saldo-erro', '');
         finMsg('fin-fluxo-erro', '');
     } catch (e) {
@@ -1281,7 +1284,7 @@ async function finSalvarSaldoInicial() {
         finMsg('fin-saldo-erro', '');
         finMsg('fin-fluxo-erro', '');
     } catch (e) {
-        finMsg('fin-saldo-erro', 'Não salvou no Firestore (' + e.message + '). O valor vale só até recarregar a página; peça para liberar configFinanceiro nas regras.', 'erro');
+        finMsg('fin-saldo-erro', 'Não salvou no Firestore (' + sanitize(e.message) + '). O valor vale só até recarregar a página; peça para liberar configFinanceiro nas regras.', 'erro');
     }
     finRenderLancamentos();
     finRenderFluxo();
@@ -1417,7 +1420,7 @@ function finFecharExtrato() {
 
 function finDataBR(iso) {
     const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-    return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || '—');
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : (sanitize(iso) || '—'); // texto livre vai para HTML
 }
 
 function finExportExtrato() {
@@ -1600,7 +1603,7 @@ async function finSalvarParceiro() {
         finResetParceiroForm();
         await finLoadAno();
     } catch (e) {
-        finMsg('fin-parc-erro', 'Erro ao salvar: ' + e.message, 'erro');
+        finMsg('fin-parc-erro', 'Erro ao salvar: ' + sanitize(e.message), 'erro');
     }
 }
 
@@ -1615,8 +1618,7 @@ async function finExcluirParceiro(id) {
         return;
     }
     if (!confirm(`Excluir o parceiro "${p.nome}"?`)) return;
-    await FIN.db.collection('parceiros').doc(id).delete();
-    await finLoadAno();
+    if (await finApagar('parceiros', [p])) await finLoadAno();
 }
 
 // ---------- CRUD LANÇAMENTOS ----------
@@ -1914,15 +1916,39 @@ async function finSalvarLancamento() {
         await finLoadAno();
         document.getElementById('fin-lanc-descricao').focus();
     } catch (e) {
-        finMsg('fin-lanc-erro', 'Erro ao salvar: ' + e.message, 'erro');
+        finMsg('fin-lanc-erro', 'Erro ao salvar: ' + sanitize(e.message), 'erro');
+    }
+}
+
+// Apaga guardando antes uma copia em `auditoria` (quem, quando e o conteudo).
+// Copia e exclusao vao no mesmo lote: sem o registro, nada e apagado.
+async function finApagarComRegistro(colecao, itens) {
+    for (let i = 0; i < itens.length; i += 200) {
+        const parte = itens.slice(i, i + 200), batch = FIN.db.batch();
+        batch.set(FIN.db.collection('auditoria').doc(), {
+            colecao: colecao, itens: parte,
+            excluidoPor: FIN.auth.currentUser.email,
+            excluidoEm: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        parte.forEach(x => batch.delete(FIN.db.collection(colecao).doc(x.id)));
+        await batch.commit();
+    }
+}
+
+async function finApagar(colecao, itens) {
+    try {
+        await finApagarComRegistro(colecao, itens);
+        return true;
+    } catch (e) {
+        alert('Não excluiu: ' + e.message + '\nSe for falta de permissão, publique as regras novas do Firestore (coleção auditoria).');
+        return false;
     }
 }
 
 async function finExcluirLancamento(id) {
     if (!finRequire()) return;
     if (!confirm('Excluir este lançamento?')) return;
-    await FIN.db.collection('lancamentos').doc(id).delete();
-    await finLoadAno();
+    if (await finApagar('lancamentos', FIN.lancamentos.filter(l => l.id === id))) await finLoadAno();
 }
 
 // ---------- CONTA GARANTIDA ----------
@@ -1933,7 +1959,7 @@ async function finLoadGarantia() {
         finMsg('fin-gar-erro', '');
     } catch (e) {
         FIN.garantia = [];
-        finMsg('fin-gar-erro', 'Sem permissão para ler contaGarantida (libere a coleção nas regras do Firestore): ' + e.message, 'alerta');
+        finMsg('fin-gar-erro', 'Sem permissão para ler contaGarantida (libere a coleção nas regras do Firestore): ' + sanitize(e.message), 'alerta');
     }
 }
 
@@ -1949,7 +1975,7 @@ async function finSalvarGarantiaInicial() {
         }, { merge: true });
         finMsg('fin-gar-erro', '');
     } catch (e) {
-        finMsg('fin-gar-erro', 'Não salvou o saldo inicial: ' + e.message, 'erro');
+        finMsg('fin-gar-erro', 'Não salvou o saldo inicial: ' + sanitize(e.message), 'erro');
     }
     finRenderGarantia();
     finRenderFluxo();
@@ -1978,14 +2004,13 @@ async function finSalvarGarantia() {
         if (ano !== FIN.ano) finSetAno(ano); else await finLoadAno();
         document.getElementById('fin-gar-saldo').focus();
     } catch (e) {
-        finMsg('fin-gar-erro', 'Erro ao salvar: ' + e.message, 'erro');
+        finMsg('fin-gar-erro', 'Erro ao salvar: ' + sanitize(e.message), 'erro');
     }
 }
 
 async function finExcluirGarantia(id) {
     if (!finRequire() || !confirm('Excluir este registro?')) return;
-    await FIN.db.collection('contaGarantida').doc(id).delete();
-    await finLoadAno();
+    if (await finApagar('contaGarantida', FIN.garantia.filter(r => r.id === id))) await finLoadAno();
 }
 
 function finRenderGarantia() {
@@ -2063,7 +2088,7 @@ async function finGarImportGravar() {
         document.getElementById('fin-gar-import-btn').classList.add('hidden');
         await finLoadAno();
     } catch (e) {
-        finMsg('fin-gar-import-status', 'Erro ao gravar (regras do Firestore liberam contaGarantida e configFinanceiro?): ' + e.message, 'erro');
+        finMsg('fin-gar-import-status', 'Erro ao gravar (regras do Firestore liberam contaGarantida e configFinanceiro?): ' + sanitize(e.message), 'erro');
     }
 }
 
@@ -2306,21 +2331,6 @@ function finImportGrupos(linhas) {
     return grupos;
 }
 
-// Correcoes de grafia informadas pela gerencia, aplicadas como padrao na tela
-// (o usuario pode desfazer em qualquer linha pelo seletor "juntar em").
-// A chave e o nome-base normalizado; o valor, o nome-base final.
-const FIN_CORRECOES_NOME = {
-    'marina gusmao': 'mariana gusmao',        // Marina Gusmao nao existe
-    'mariana lealgjs': 'mariana leal',        // faltou o espaco antes de GJS
-    'carolina': 'carolina bitencourt',
-    'carolina monteiro': 'carolina bitencourt',
-    'ricardo mota': 'ricardo',                // fusao no sentido inverso
-    'ricardo oliveira': 'ricardo',
-    'mariana': 'mariana leal',                // contrato Fink/FK e o mesmo o ano todo
-    'marina': 'marina baltar'
-    // Roberta Almeida e Roberta Pontes sao advogadas distintas: nao fundir.
-};
-
 // Detecta grafias da mesma pessoa: "bruna" dentro de "bruna aquino". Compara
 // por palavra inteira, para "ana" nao casar com "anastacia".
 function finSugestoesFusao(grupos) {
@@ -2373,10 +2383,6 @@ function finVinculoIniciar(linhas) {
     // A fusao decidida vence a automatica; desfaz o sentido oposto, que formaria ciclo
     // ("ricardo" -> "ricardo mota" contra "ricardo mota" -> "ricardo") e nao juntaria ninguem.
     const fixar = (de, para) => { if (buf.fusoes[para] === de) delete buf.fusoes[para]; buf.fusoes[de] = para; };
-    // As correcoes conhecidas vencem a sugestao automatica.
-    Object.keys(FIN_CORRECOES_NOME).forEach(k => {
-        if (grupos[k] && grupos[FIN_CORRECOES_NOME[k]]) fixar(k, FIN_CORRECOES_NOME[k]);
-    });
     // Decisoes manuais de imports anteriores vencem tudo (uma vez so por nome).
     const salvas = finFusoesSalvas();
     Object.keys(salvas).forEach(k => {
@@ -2510,13 +2516,19 @@ function finImportRenderConciliacao() {
 
 // Fusao manual em qualquer direcao (inclusive nome completo dentro do curto,
 // ex. "Ricardo Mota" -> "Ricardo"), que a sugestao automatica nao cobre.
+// As decisoes ficam em configFinanceiro/nomes, iguais para todos os usuarios;
+// as antigas, so deste navegador, continuam valendo.
 const FIN_FUSOES_KEY = 'fin-fusoes-v1';
 function finFusoesSalvas() {
-    try { return JSON.parse(localStorage.getItem(FIN_FUSOES_KEY)) || {}; } catch (e) { return {}; }
+    let local = {};
+    try { local = JSON.parse(localStorage.getItem(FIN_FUSOES_KEY)) || {}; } catch (e) { /* sem storage */ }
+    return Object.assign(local, FIN.fusoes);
 }
 // destino '' = "decidi nao fundir"; lembrado para nao voltar a sugestao.
 function finLembrarFusao(origem, destino) {
-    try { const m = finFusoesSalvas(); m[origem] = destino; localStorage.setItem(FIN_FUSOES_KEY, JSON.stringify(m)); } catch (e) { /* sem storage: so nao lembra */ }
+    FIN.fusoes[origem] = destino;
+    FIN.db.collection('configFinanceiro').doc('nomes').set({ fusoes: FIN.fusoes }, { merge: true })
+        .catch(e => console.warn('Fusao de nomes nao salva:', e.message));
 }
 
 function finFundirCom(origem, destino) {
@@ -2607,7 +2619,7 @@ async function finImportGravar() {
         await finLoadAno();
     } catch (e) {
         console.error(e);
-        finMsg('fin-import-status', 'Erro na importação: ' + e.message, 'erro');
+        finMsg('fin-import-status', 'Erro na importação: ' + sanitize(e.message), 'erro');
     }
 }
 
@@ -2694,7 +2706,7 @@ async function finVinculoGravar() {
         finMsg('fin-vinculo-status', `Pronto. ${feitas} lançamentos vinculados.`, 'ok');
     } catch (e) {
         console.error(e);
-        finMsg('fin-vinculo-status', 'Erro ao vincular: ' + e.message, 'erro');
+        finMsg('fin-vinculo-status', 'Erro ao vincular: ' + sanitize(e.message), 'erro');
     }
 }
 
@@ -2722,19 +2734,15 @@ async function finRemoverLote(importId) {
     if (!finRequire()) return;
     const alvo = FIN.lancamentos.filter(l => l.importId === importId);
     if (!alvo.length) return;
-    if (!confirm(`Remover o import ${importId}? Serão apagados ${alvo.length} lançamentos. Os parceiros criados nele continuam cadastrados. Não dá para desfazer.`)) return;
+    if (!confirm(`Remover o import ${importId}? Serão apagados ${alvo.length} lançamentos. Os parceiros criados nele continuam cadastrados. Uma cópia fica no registro de exclusões.`)) return;
     finMsg('fin-import-status', 'Removendo… não feche a aba.', 'alerta');
     try {
-        for (let i = 0; i < alvo.length; i += 400) {
-            const batch = FIN.db.batch();
-            alvo.slice(i, i + 400).forEach(l => batch.delete(FIN.db.collection('lancamentos').doc(l.id)));
-            await batch.commit();
-        }
+        await finApagarComRegistro('lancamentos', alvo);
         finMsg('fin-import-status', `Import removido: ${alvo.length} lançamentos apagados.`, 'ok');
         await finLoadAno();
     } catch (e) {
         console.error(e);
-        finMsg('fin-import-status', 'Erro ao remover: ' + e.message, 'erro');
+        finMsg('fin-import-status', 'Erro ao remover: ' + sanitize(e.message), 'erro');
     }
 }
 
@@ -2795,7 +2803,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     finMsg('fin-import-status', '');
                     finImportRender();
                 } catch (err) {
-                    finMsg('fin-import-status', 'Erro ao ler o arquivo: ' + err.message, 'erro');
+                    finMsg('fin-import-status', 'Erro ao ler o arquivo: ' + sanitize(err.message), 'erro');
                 }
             };
             reader.readAsArrayBuffer(file);

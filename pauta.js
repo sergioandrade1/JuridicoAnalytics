@@ -2,7 +2,7 @@
 // Regras puras em pauta-core.js. Carrega depois do script inline do index.html,
 // porque reaproveita o Firebase do financeiro (finInitFirebase/FIN) e o hub.
 /* global FIN, finInitFirebase, switchTab:writable, loginSuccess, rawData:writable, _hubUser, sanitize, jsArg,
-   PAU_TIPOS, PAU_STATUS, PAU_MODALIDADES, PAU_PRIORIDADES, PAU_ADVOGADOS, PAU_VARAS, PAU_EMPRESAS,
+   PAU_TIPOS, PAU_STATUS, PAU_MODALIDADES, PAU_PRIORIDADES, PAU_VARAS, pauNomes,
    pauIsoData, pauValidar, pauFiltrar, pauJanelas, pauResumo, pauGradeMes, pauImportarPlanilha, pauChave */
 /* exported hubAbrirPauta, pauCarregar, pauNova, pauEditar, pauFechar, pauSalvar, pauExcluir, pauSetStatus,
    pauJanela, pauMes, pauRender, pauImportarArquivo, pauImportarAbas, pauImportarGravar, pauImportarFechar */
@@ -87,7 +87,17 @@ function pauFiltros() {
     return { busca: pauEl('pau-f-busca').value, advogado: pauEl('pau-f-adv').value, status: pauEl('pau-f-status').value, tipo: pauEl('pau-f-tipo').value };
 }
 
+function pauAtualizarNomes() {
+    const adv = pauNomes(PAU.lista, ['advogado']), filtro = pauEl('pau-f-adv'), atual = filtro.value;
+    const lst = (a) => a.map(v => `<option value="${sanitize(v)}"></option>`).join('');
+    pauEl('pau-dl-adv').innerHTML = lst(adv);
+    pauEl('pau-dl-empresa').innerHTML = lst(pauNomes(PAU.lista, ['reclamada']));
+    filtro.innerHTML = '<option value="">Todos advogados</option>' + adv.map(a => `<option>${sanitize(a)}</option>`).join('');
+    filtro.value = adv.includes(atual) ? atual : '';
+}
+
 function pauRender() {
+    pauAtualizarNomes();
     const hoje = pauHoje();
     const lista = pauFiltrar(PAU.lista, pauFiltros());
     const r = pauResumo(PAU.lista, hoje);
@@ -165,10 +175,7 @@ function pauPreencherOpcoes() {
     pauEl('pau-in-modalidade').innerHTML = opt(PAU_MODALIDADES);
     pauEl('pau-in-status').innerHTML = opt(PAU_STATUS);
     pauEl('pau-in-prioridade').innerHTML = opt(PAU_PRIORIDADES);
-    pauEl('pau-dl-adv').innerHTML = lst(PAU_ADVOGADOS);
     pauEl('pau-dl-vara').innerHTML = lst(PAU_VARAS);
-    pauEl('pau-dl-empresa').innerHTML = lst(PAU_EMPRESAS);
-    pauEl('pau-f-adv').innerHTML = '<option value="">Todos advogados</option>' + PAU_ADVOGADOS.map(a => `<option>${sanitize(a)}</option>`).join('');
     pauEl('pau-f-status').innerHTML = '<option value="">Todos status</option>' + opt(PAU_STATUS);
     pauEl('pau-f-tipo').innerHTML = '<option value="">Todos tipos</option>' + PAU_TIPOS.map(t => `<option>${t}</option>`).join('');
 }

@@ -280,3 +280,13 @@ test("importar: planilha semanal com cabecalho por dia", () => {
     ],
   );
 });
+
+test("nomes para sugestao vem das audiencias, sem repetir", () => {
+  const { pauNomes } = createRequire(import.meta.url)("../pauta-core.js");
+  const lista = [
+    { advogado: "Bia " },
+    { advogado: "Ana" },
+    { advogado: "Bia" },
+  ];
+  assert.deepEqual(pauNomes([...lista, {}], ["advogado"]), ["Ana", "Bia"]);
+});

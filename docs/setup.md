@@ -44,8 +44,8 @@
 Revisão estática, somente leitura, com `docs/prompts/security-review.md`; relatório completo privado, fora do repositório. Nada corrigido (correções pedem instrução separada). Achados:
 1. Alta, **corrigido**: campos de lançamentos, parceiros e da importação iam para `innerHTML` sem escape no financeiro. Agora passam por `sanitize`; ids em `onclick` usam `jsArg`. Regressão: `npm run test:ui` ("dados do Firestore escapados"), que falhava antes da correção.
 2. Média, **corrigido**: nome de advogado no `onclick` de `app.js` agora usa `jsArg`. Regressão: `npm test` ("jsArg gera argumento de onclick seguro").
-3. Média: "lembrar-me" guarda a senha em base64 no `localStorage` (`app.js`, `saveCredentials`).
-4. Média: scripts de CDN sem versão fixa/SRI; `_headers` sem CSP nem proteção contra frame.
+3. Resolvido: "lembrar-me" guardava a senha em base64; agora so o e-mail.
+4. Parcial: versões fixas, SRI em parte e cabeçalhos; falta `script-src` no CSP (depende de tirar scripts inline).
 5. Baixa (a validar): toasts renderizados como HTML.
 Limites: regras reais do Firestore não estão no repo (testar no emulador); sem `npm audit` (envia o manifesto); sem mapeamento ASVS. Ausência de outros achados não prova segurança.
 

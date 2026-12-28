@@ -6,6 +6,7 @@ const {
   prevNormDescricao,
   prevLimparDescricao,
   prevChave,
+  prevClassificar,
   prevRecorrentes,
   prevData,
   prevGerar,
@@ -13,7 +14,6 @@ const {
 } = createRequire(import.meta.url)("../previsao-core.js");
 
 const LUZ = "2.01.008 - Energia Elétrica";
-const MENSAL = "1.01.04 - Honorários - Mensal";
 const l = (mes, descricao, valor, extra = {}) => ({
   id: `${descricao}-${mes}-${valor}`,
   data: `2026-${String(mes).padStart(2, "0")}-10`,
@@ -54,35 +54,74 @@ test("limpar: tira o mes/ano antigo e mantem o resto e a chave", () => {
   }
 });
 
-test("recorrentes: 3+ meses, valor do ultimo, marcadas so as fixas ainda ativas", () => {
-  const ent = { tipo: "Entrada", categoria: MENSAL };
+test("classificar: compara os meses e separa fixa, variavel, confira e nao fixa", () => {
+  const de = (ini, vals) =>
+    Object.fromEntries(vals.map((v, i) => [ini + i, v]).filter((x) => x[1]));
+  const c = (porMes, o) => {
+    const r = prevClassificar(porMes, 12, o);
+    return [r.grupo, r.valor, r.ate];
+  };
+  const doze = (v) => Array(12).fill(v);
+  assert.deepEqual(c(de(1, doze(11000))), ["fixa", 11000, 12]);
+  // um reajuste grande no meio do ano ainda e fixa, com o valor novo
+  const reajuste = [...Array(5).fill(1000), ...Array(7).fill(1300)];
+  assert.deepEqual(c(de(1, reajuste)), ["fixa", 1300, 12]);
+  // sobe e desce todo mes: variavel, com a media
+  const luz = [690, 740, 720, 610, 560, 480, 450, 470, 530, 600, 650, 700];
+  assert.deepEqual(c(de(1, luz)), ["variavel", 600, 12]);
+  // dezembro ainda nao lancado nao encerra a conta
+  assert.equal(c(de(1, Array(11).fill(50)))[0], "fixa");
+  assert.equal(c(de(1, Array(6).fill(300)))[0], "nao");
+  assert.equal(c({ 2: 9000, 6: 2500, 9: 14000 })[0], "nao");
+  assert.equal(c({ 3: 10 })[0], "nao");
+  assert.equal(c({ 12: 10 })[0], "nao");
+  assert.equal(c(de(11, [3000, 3000]))[0], "confira");
+  // falha em parte dos meses
+  assert.equal(c({ 1: 5, 2: 5, 4: 5, 6: 5, 8: 5, 9: 5, 12: 5 })[0], "confira");
+  assert.equal(c({ 1: 5, 7: 5, 12: 5 })[0], "nao");
+  // avulsa por natureza, mesmo vindo todo mes
+  assert.equal(c(de(1, doze(5)), { avulsa: true })[0], "confira");
+  // parcelas: so ate a ultima
+  const parc = de(9, [350, 350, 350, 350]);
+  const p = (n, total) => c(parc, { parcela: { n, total } });
+  assert.deepEqual(p(4, 10), ["confira", 350, 6]);
+  assert.deepEqual(p(4, 30), ["confira", 350, 12]);
+  assert.equal(p(4, 4)[0], "nao");
+  assert.equal(p(4, null)[0], "confira");
+  // varias por mes: o ultimo mes, pela metade, nao entra na conta
+  assert.deepEqual(c(de(1, [...Array(11).fill(6), 3]), { varios: true }), [
+    "fixa",
+    6,
+    12,
+  ]);
+});
+
+test("recorrentes: agrupa por conta, ignora previstos e pernas de controle", () => {
   const rec = prevRecorrentes([
-    ...[1, 6, 11, 12].map((m) => l(m, "Luz", 100 + m)),
-    ...[1, 2].map((m) => l(m, "Avulso", 50)),
-    ...[1, 2, 3].map((m) => l(m, "Encerrada", 70)),
-    ...[10, 11, 12].map((m) => l(m, `Notebook parcela ${m - 9}/6`, 300)),
-    ...[10, 11, 12].map((m) => l(m, "Dislub", 11000, ent)),
+    ...[9, 10, 11, 12].map((m) => l(m, `Luz ${m}/2026`, 100)),
+    ...[9, 10, 11, 12].map((m) => l(m, `Notebook parcela ${m - 8}/10`, 350)),
     ...[10, 11, 12].map((m) => l(m, "Repasse X", 9, { tipo: "Repasse" })),
     ...[10, 11, 12].map((m) => l(m, "Prev", 9, { previsto: true })),
-    // varias por mes, dezembro pela metade: usa a mediana dos totais (6)
-    ...[10, 10, 11, 11, 12].map((m) => l(m, "Tarifa", 3)),
+    l(5, "Conserto", 80),
   ]);
-  const por = Object.fromEntries(
-    rec.map((r) => [prevNormDescricao(r.descricao), r]),
+  assert.deepEqual(
+    rec.map((r) => [r.descricao, r.grupo, r.sugerido]),
+    [
+      ["Luz", "fixa", true],
+      ["Notebook parcela 4/10", "confira", false],
+      ["Conserto", "nao", false],
+    ],
   );
-  assert.deepEqual(Object.keys(por).sort(), [
-    "dislub",
-    "encerrada",
-    "luz",
-    "notebook",
-    "tarifa",
-  ]);
-  assert.equal(por.luz.valor, 112);
-  assert.deepEqual([por.luz.min, por.luz.max, por.luz.dia], [101, 112, 10]);
-  assert.equal(por.tarifa.valor, 6);
-  assert.ok(por.luz.sugerido && por.dislub.sugerido);
-  assert.ok(!por.encerrada.sugerido && !por.notebook.sugerido);
-  assert.ok(por.notebook.parcela);
+  assert.deepEqual(
+    rec[0].valores,
+    [0, 0, 0, 0, 0, 0, 0, 0, 100, 100, 100, 100],
+  );
+  // as parcelas continuam a numeracao: jan 5/10 ... jun 10/10
+  const g = prevGerar([{ ...rec[1], de: 1 }], 2027, []).novos;
+  assert.deepEqual(
+    [g.length, g[0].descricao, g[5].descricao],
+    [6, "Notebook parcela 5/10", "Notebook parcela 10/10"],
+  );
 });
 
 test("gerar: dia 31 cabe no mes, respeita o periodo e nao duplica", () => {

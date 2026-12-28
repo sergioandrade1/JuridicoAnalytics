@@ -3,9 +3,15 @@
 // Carrega depois do script inline do index.html (usa FIN e os helpers fin*).
 /* global FIN, finRequire, finInitFirebase, finMsg, finBRL, finSetAno, finParceiroById, finLotesPorParceiro, finLoadParceiros,
    finCalcSaldos, finGarantiaResumo, sanitize, FIN_MESES, prevRecorrentes, prevGerar */
-/* exported prevCarregar, prevMarcarTodos, prevMudar, prevGravar, prevSalvarSaldos */
+/* exported prevCarregar, prevMarcarGrupo, prevAbrirNaoFixas, prevMudar, prevGravar, prevSalvarSaldos */
 
-const PREV = { ano: null, linhas: [], existentes: [], saldo: 0, garantia: 0, temGarantia: false, pedido: 0 };
+const PREV = { ano: null, linhas: [], existentes: [], saldo: 0, garantia: 0, temGarantia: false, pedido: 0, verNaoFixas: false };
+const PREV_GRUPOS = {
+    fixa: ['bg-emerald-600', 'Fixa', 'vem todo mês, com valor igual ou quase'],
+    variavel: ['bg-sky-700', 'Fixa com valor variável', 'vem todo mês, mas o valor muda; sugerimos a média'],
+    confira: ['bg-amber-600', 'Confira', 'o sistema não decide sozinho'],
+    nao: ['bg-slate-500', 'Não fixa', 'aparece solta ou já parou']
+};
 
 function prevPopulaAnos() {
     const sel = document.getElementById('prev-ano');
@@ -34,12 +40,14 @@ async function prevCarregar() {
         if (pedido !== PREV.pedido) return; // o ano mudou enquanto carregava
         // Recarregar o mesmo ano mantem o que a pessoa ja ajustou na lista.
         const mexidas = {};
-        if (PREV.ano === ano) PREV.linhas.filter(r => r.mexida).forEach(r => { mexidas[r.chave] = r; });
+        if (PREV.ano === ano) PREV.linhas.filter(r => r.mexida).forEach(r => {
+            mexidas[r.chave] = { mexida: true, marcada: r.marcada, valor: r.valor, dia: r.dia, de: r.de, ate: r.ate };
+        });
         PREV.ano = ano;
         PREV.existentes = existentes;
         PREV.linhas = prevRecorrentes(antigos).map(r => {
             const p = finParceiroById(r.parceiroId);
-            return Object.assign(r, { marcada: r.sugerido && !(p && p.ativo === false), de: 1, ate: 12 }, mexidas[r.chave]);
+            return Object.assign(r, { marcada: r.sugerido && !(p && p.ativo === false), de: 1 }, mexidas[r.chave]);
         });
         PREV.saldo = finCalcSaldos(antigos.filter(l => !l.previsto), cfgBase.saldoInicial).saldoFinal;
         PREV.temGarantia = garantia.length > 0 || !!cfgBase.garantiaInicial;
@@ -56,35 +64,69 @@ async function prevCarregar() {
     }
 }
 
+function prevBarras(valores) {
+    const max = Math.max.apply(null, valores);
+    return '<div class="flex items-end gap-0.5 h-9">' + valores.map((v, i) => {
+        const dica = `${FIN_MESES[i]}: ${v ? finBRL(v) : 'nada'}`;
+        return `<div class="w-3 text-center" title="${dica}"><div class="rounded-sm ${v ? 'bg-slate-400' : 'bg-slate-200'}" style="height:${v ? Math.round(5 + 17 * v / max) : 2}px"></div>
+            <div class="text-[9px] leading-3 text-slate-500">${FIN_MESES[i][0]}</div></div>`;
+    }).join('') + '</div>';
+}
+
+function prevLinhaHtml(r, i) {
+    const meses = sel => FIN_MESES.map((m, k) => `<option value="${k + 1}" ${sel === k + 1 ? 'selected' : ''}>${m}</option>`).join('');
+    const ent = r.tipo === 'Entrada';
+    // Nao fixa so mostra os campos se a pessoa marcar.
+    const campos = r.grupo === 'nao' && !r.marcada ? '<td colspan="3" class="px-3 py-2 text-xs text-slate-500">não lança</td>' : `
+        <td class="px-3 py-2"><input type="number" aria-label="Valor" step="0.01" min="0.01" value="${r.valor}" onchange="prevMudar(${i},'valor',this.value)" class="fin-input-sm w-28 text-right"></td>
+        <td class="px-3 py-2"><input type="number" aria-label="Dia" min="1" max="31" value="${r.dia}" onchange="prevMudar(${i},'dia',this.value)" class="fin-input-sm w-16 text-right"></td>
+        <td class="px-3 py-2 whitespace-nowrap"><select aria-label="De" onchange="prevMudar(${i},'de',this.value)" class="fin-input-sm">${meses(r.de)}</select> a
+            <select aria-label="Até" onchange="prevMudar(${i},'ate',this.value)" class="fin-input-sm">${meses(r.ate)}</select></td>`;
+    return `<tr class="hover:bg-slate-50/60" data-grupo="${r.grupo}">
+        <td class="px-3 py-2"><input type="checkbox" id="prev-cb-${i}" aria-label="Incluir ${sanitize(r.descricao)}" ${r.marcada ? 'checked' : ''} onchange="prevMudar(${i},'marcada',this.checked)"></td>
+        <td class="px-3 py-2 text-xs"><div class="font-medium text-slate-700">${sanitize(r.descricao) || '(sem movimento)'}${r.parceiroNome ? ` <span class="text-[#960018]">· ${sanitize(r.parceiroNome)}</span>` : ''}</div>
+            <div class="text-[11px] text-slate-500">${sanitize(r.categoria)}</div></td>
+        <td class="px-3 py-2 text-xs font-semibold ${ent ? 'text-emerald-600' : 'text-red-600'}">${ent ? 'Receber' : 'Pagar'}</td>
+        <td class="px-3 py-2">${prevBarras(r.valores)}</td>
+        <td class="px-3 py-2 text-xs text-slate-600">${sanitize(r.motivo)}</td>${campos}</tr>`;
+}
+
 function prevRender() {
-    const meses = sel => FIN_MESES.map((m, i) => `<option value="${i + 1}" ${sel === i + 1 ? 'selected' : ''}>${m}</option>`).join('');
-    document.getElementById('prev-body').innerHTML = PREV.linhas.length ? PREV.linhas.map((r, i) => {
-        const notas = [`${r.meses} meses, último em ${FIN_MESES[r.ultimoMes - 1]}`];
-        if (r.min !== r.max) notas.push(`variou de ${finBRL(r.min)} a ${finBRL(r.max)}`);
-        if (r.varios) notas.push('soma do mês');
-        if (r.parcela) notas.push('<b class="text-amber-700">parcelada: confira até quando vai</b>');
-        const ent = r.tipo === 'Entrada';
-        return `<tr class="hover:bg-slate-50/60">
-            <td class="px-3 py-2"><input type="checkbox" aria-label="Incluir ${sanitize(r.descricao)}" ${r.marcada ? 'checked' : ''} onchange="prevMudar(${i},'marcada',this.checked)"></td>
-            <td class="px-3 py-2 text-xs"><div class="font-medium text-slate-700">${sanitize(r.descricao) || '(sem movimento)'}${r.parceiroNome ? ` <span class="text-[#960018]">· ${sanitize(r.parceiroNome)}</span>` : ''}</div>
-                <div class="text-[11px] text-slate-500">${sanitize(r.categoria)}</div><div class="text-[11px] text-slate-400">${notas.join(' · ')}</div></td>
-            <td class="px-3 py-2 text-xs font-semibold ${ent ? 'text-emerald-600' : 'text-red-600'}">${ent ? 'Receber' : 'Pagar'}</td>
-            <td class="px-3 py-2"><input type="number" aria-label="Valor" step="0.01" min="0.01" value="${r.valor}" onchange="prevMudar(${i},'valor',this.value)" class="fin-input-sm w-28 text-right"></td>
-            <td class="px-3 py-2"><input type="number" aria-label="Dia" min="1" max="31" value="${r.dia}" onchange="prevMudar(${i},'dia',this.value)" class="fin-input-sm w-16 text-right"></td>
-            <td class="px-3 py-2 whitespace-nowrap"><select aria-label="De" onchange="prevMudar(${i},'de',this.value)" class="fin-input-sm">${meses(r.de)}</select> a
-                <select aria-label="Até" onchange="prevMudar(${i},'ate',this.value)" class="fin-input-sm">${meses(r.ate)}</select></td></tr>`;
-    }).join('') : `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400 text-sm">Nenhuma conta se repetiu em 3 ou mais meses de ${PREV.ano - 1}.</td></tr>`;
+    const html = Object.keys(PREV_GRUPOS).map(g => {
+        const itens = PREV.linhas.map((r, i) => ({ r: r, i: i })).filter(x => x.r.grupo === g);
+        if (!itens.length) return '';
+        const [cor, nome, sub] = PREV_GRUPOS[g];
+        const fechado = g === 'nao' && !PREV.verNaoFixas;
+        const acao = g === 'nao'
+            ? `<button onclick="prevAbrirNaoFixas()" class="font-semibold text-[#960018] hover:underline">${fechado ? 'Mostrar' : 'Esconder'}</button>`
+            : `<label class="inline-flex items-center gap-1.5"><input type="checkbox" ${itens.every(x => x.r.marcada) ? 'checked' : ''} onchange="prevMarcarGrupo('${g}',this.checked)"> marcar todas</label>`;
+        // Escondida mas marcada continua visivel: nada e lancado sem aparecer.
+        const visiveis = fechado ? itens.filter(x => x.r.marcada) : itens;
+        return `<tr class="bg-slate-50"><td colspan="8" class="px-3 py-2 text-xs text-slate-600"><div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-sm ${cor}"></span><b class="text-slate-700">${nome} (${itens.length})</b><span class="mr-auto">${sub}</span>${acao}</div></td></tr>`
+            + visiveis.map(x => prevLinhaHtml(x.r, x.i)).join('');
+    }).join('');
+    document.getElementById('prev-body').innerHTML = html
+        || `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 text-sm">Nenhum lançamento em ${PREV.ano - 1} para comparar.</td></tr>`;
     prevResumo();
 }
 
 function prevMudar(i, campo, valor) {
     PREV.linhas[i][campo] = campo === 'marcada' ? valor : Number(valor);
     PREV.linhas[i].mexida = true;
-    prevResumo();
+    if (campo !== 'marcada') return prevResumo();
+    prevRender();
+    const cb = document.getElementById('prev-cb-' + i);
+    if (cb) cb.focus();
 }
 
-function prevMarcarTodos(sim) {
-    PREV.linhas.forEach(r => { r.marcada = sim; r.mexida = true; });
+function prevMarcarGrupo(grupo, sim) {
+    PREV.linhas.filter(r => r.grupo === grupo).forEach(r => { r.marcada = sim; r.mexida = true; });
+    prevRender();
+}
+
+function prevAbrirNaoFixas() {
+    PREV.verNaoFixas = !PREV.verNaoFixas;
     prevRender();
 }
 

@@ -30,11 +30,11 @@ const FAKE_FIREBASE = `
     doc: (id) => doc(c, id || 'id' + (++n)),
   });
   const user = { email: 'teste@local' };
-  const auth = { currentUser: user, onAuthStateChanged: (cb) => cb(user), signOut: async () => {} };
+  const auth = { currentUser: user, onAuthStateChanged: (cb) => cb(user), signOut: async () => {}, setPersistence: async (p) => { window.__persistencia = p; } };
   window.__store = store;
   window.firebase = {
     apps: [], initializeApp() { this.apps.push(1); },
-    auth: () => auth,
+    auth: Object.assign(() => auth, { Auth: { Persistence: { SESSION: 'session' } } }),
     firestore: Object.assign(() => ({ collection, batch: () => {
       const ops = [];
       return { set: (ref, d) => ops.push([ref, d]), commit: async () => { for (const [r, d] of ops) await r.set(d); } };
@@ -45,7 +45,10 @@ const FAKE_FIREBASE = `
 const server = createServer(async (req, res) => {
   const path = req.url === "/" ? "/index.html" : req.url.split("?")[0];
   try {
-    const body = await readFile(join(root, path));
+    let body = await readFile(join(root, path));
+    // O Chart.js do teste e falso: sem isto o navegador o recusaria pelo hash.
+    if (path === "/index.html")
+      body = body.toString().replace(/ integrity="[^"]*"/g, "");
     res.writeHead(200, {
       "Content-Type": types[extname(path)] ?? "application/octet-stream",
     });

@@ -10,9 +10,7 @@ const PAU_MAX = { processo: 60, reclamante: 200, reclamada: 200, vara: 120, loca
 const PAU_ROTULOS = { processo: 'Nº do processo', reclamante: 'Reclamante', reclamada: 'Reclamada', vara: 'Vara', local: 'Local', advogado: 'Advogado', obs: 'Observações' };
 
 // Listas de sugestao (campo livre com datalist). Novas entradas: edite aqui.
-const PAU_ADVOGADOS = ['A definir', 'Antônio Albuquerque', 'Bruna Aquino', 'Cecília Pinheiro Ramos', 'Elivanuzia Carvalho', 'Emiliano Feitosa', 'Lídia Oliveira', 'Luiz André Bastos', 'Marcus Vinicius', 'Maria Eduarda Petry', 'Mariana Leal', 'Marina Baltar', 'Ricardo Mota', 'Sérgio Aquino', 'Shayane Holanda', 'Correspondente Ré'];
 const PAU_VARAS = ['1ª Cabo', '1ª Carpina', '1ª Cuiabá', '1ª Goiana', '1ª Ipojuca', '1ª Jaboatão', '1ª João Pessoa', '1ª Nazaré', '1ª Paulista', '1ª Recife', '1ª Várzea Grande', '2ª Cabo', '2ª Cabo Frio', '2ª Carpina', '2ª Caucaia', '2ª Igarassu', '2ª Jaboatão', '2ª Juazeiro', '2ª Manaus', '2ª Nazaré', '2ª Olinda', '2ª Paulista', '2ª Recife', '2ª Santa Rita', '2ª Várzea Grande', '2º Grau', '3ª Anápolis', '3ª Cabo', '3ª Cuiabá', '3ª Goiana', '3ª Jaboatão', '3ª Olinda', '3ª Turma', '3ª Várzea Grande', '4ª Cuiabá', '4ª Fortaleza', '4ª Jaboatão', '4ª Olinda', '5ª Jaboatão', '6ª Cuiabá', '6ª Jaboatão', '6ª Recife', '7ª Cuiabá', '7ª Jaboatão', '7ª João Pessoa', '8ª Cuiabá', '8ª Recife', '9ª Cuiabá', '9ª Natal', '10ª Recife', '11ª Recife', '12ª São Paulo', '14ª Recife', '15ª Recife', '16ª Recife', '17ª Recife', '18ª Recife', '21ª Recife', '24ª Recife', '83ª São Paulo', 'Barreiros', 'CEJUSC 2º Grau', 'CEJUSC Caruaru', 'CEJUSC Cuiabá', 'CEJUSC Goiana', 'CEJUSC Jaboatão', 'CEJUSC João Pessoa', 'CEJUSC Olinda', 'CEJUSC Paulista', 'CEJUSC Paulista - Sala 4', 'Central de Audiências - Sala B', 'Central de Audiências - Sala C', 'Central de Audiências - Sala D', 'Central de Audiências - Sala E', 'Garanhuns', 'Guarabira', 'Limoeiro', 'Parnaíba', 'Pesqueira', 'Ribeirão', 'São Lourenço', 'São Luís do Quitunde', 'SC Caruaru', 'Vitória'];
-const PAU_EMPRESAS = ['ABA', 'Alpargatas', 'Amorim', 'Atacado', 'Campeão', 'Carrilho', 'Dislub', 'Distribuidora Equador', 'Equador', 'Federal', 'Fernandes e Fernandes', 'FK', 'Fk Engenharia', 'Franca', 'GJS - Grupo João Santos', 'HCP', 'Insolito Hotel', 'Interne', 'Labor', 'Locar', 'Marcondes', 'Mauricéa', 'MC/FBC/FF', 'Nutrir', 'Pedragon', 'Petribú', 'PPH', 'Renda', 'Solar', 'Sonovo', 'Tabu', 'Trapiche', 'Villa'];
 
 // Data local em AAAA-MM-DD (nao usa toISOString, que converte para UTC).
 function pauIsoData(d) {
@@ -64,6 +62,14 @@ function pauFiltrar(lista, f) {
         return [h.processo, h.reclamante, h.reclamada, h.vara, h.local, h.advogado]
             .some((v) => String(v || '').toLowerCase().includes(q));
     }));
+}
+
+// Nomes ja usados nas audiencias, sem repetir, para sugestao e filtro. Pessoas e
+// clientes nunca ficam no codigo: o arquivo e publico.
+function pauNomes(lista, campos) {
+    const nomes = new Set();
+    (lista || []).forEach((h) => campos.forEach((c) => { const v = String(h[c] || '').trim(); if (v) nomes.add(v); }));
+    return [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
 // Janelas da agenda: hoje, proximos 7 dias (exclui hoje) e todas as futuras.
@@ -248,5 +254,5 @@ function pauChave(h) {
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { PAU_TIPOS, PAU_STATUS, PAU_MODALIDADES, PAU_PRIORIDADES, PAU_MAX, PAU_ADVOGADOS, PAU_VARAS, PAU_EMPRESAS, pauIsoData, pauSomaDias, pauValidar, pauOrdenar, pauFiltrar, pauJanelas, pauResumo, pauGradeMes, pauLerTipo, pauLerHora, pauLerEmpresa, pauLerAnotacao, pauImportarPlanilha, pauChave };
+    module.exports = { PAU_TIPOS, PAU_STATUS, PAU_MODALIDADES, PAU_PRIORIDADES, PAU_MAX, PAU_VARAS, pauNomes, pauIsoData, pauSomaDias, pauValidar, pauOrdenar, pauFiltrar, pauJanelas, pauResumo, pauGradeMes, pauLerTipo, pauLerHora, pauLerEmpresa, pauLerAnotacao, pauImportarPlanilha, pauChave };
 }
