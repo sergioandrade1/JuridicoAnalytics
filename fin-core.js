@@ -28,6 +28,17 @@ function finTipoDaConta(conta) {
     return null;
 }
 
+// Contas oferecidas no formulario para cada tipo: Entrada mostra as receitas
+// (1.*); Especie, so as contas em especie (1.04); os demais (Saida, Repasse,
+// Recebimento Repasse, Despesa Conta PF), as despesas (2.*). Sem tipo, todas.
+function finContaCombinaTipo(conta, tipo) {
+    const codigo = finCodigoConta(conta);
+    if (!tipo) return true;
+    if (tipo === 'Entrada') return codigo.indexOf('1.') === 0;
+    if (tipo === 'Espécie') return codigo.indexOf('1.04.') === 0;
+    return codigo.indexOf('2.') === 0;
+}
+
 // Efeito do tipo no saldo corrente. Como na planilha, so Entrada (+) e Saida (-)
 // movimentam o saldo; Repasse, Despesa Conta PF, Recebimento Repasse e Especie
 // sao pernas de controle e ficam fora (0).
@@ -232,5 +243,5 @@ function finLotesPorParceiro(itens, parceiroDe, maxTamanho, maxParceiros) {
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { FIN_PLANO, FIN_CONTAS, finTipoDaConta, finSinal, finCalcSaldos, finCodigoConta, finTipoCasaConta, finFluxoMensal, finGarantiaResumo, finGarantiaParse, finUltimaLinhaComSaldo, finMarcarDatas, finLotesPorParceiro };
+    module.exports = { FIN_PLANO, FIN_CONTAS, finTipoDaConta, finContaCombinaTipo, finSinal, finCalcSaldos, finCodigoConta, finTipoCasaConta, finFluxoMensal, finGarantiaResumo, finGarantiaParse, finUltimaLinhaComSaldo, finMarcarDatas, finLotesPorParceiro };
 }

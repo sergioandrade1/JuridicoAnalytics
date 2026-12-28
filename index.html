@@ -681,7 +681,7 @@
               <div class="lg:col-span-1 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden self-start">
                   <div class="p-4 border-b border-slate-100 bg-[#960018]/5">
                       <h3 class="font-bold text-[#4A0404] text-base" id="fin-lanc-form-title">Novo Lançamento</h3>
-                      <p class="text-[11px] text-slate-500 mt-0.5">Enter salva. O tipo vem da conta e a data é mantida para o próximo.</p>
+                      <p class="text-[11px] text-slate-500 mt-0.5">Enter salva. O tipo filtra as contas; sem tipo, a conta o preenche. A data é mantida para o próximo.</p>
                   </div>
                   <div class="p-4 space-y-3" id="fin-lanc-form">
                       <input type="hidden" id="fin-lanc-id">
@@ -700,12 +700,12 @@
                           <input type="text" id="fin-lanc-descricao" class="fin-input" placeholder="Ex.: Conta de luz Neoenergia">
                       </div>
                       <div>
-                          <label class="fin-label">Conta (plano de contas)</label>
-                          <select id="fin-lanc-categoria" onchange="finAoMudarCategoria()" class="fin-input"></select>
+                          <label class="fin-label">Tipo</label>
+                          <select id="fin-lanc-tipo" onchange="finAoMudarTipo()" class="fin-input"></select>
                       </div>
                       <div>
-                          <label class="fin-label">Tipo</label>
-                          <select id="fin-lanc-tipo" onchange="finPreviewLimite()" class="fin-input"></select>
+                          <label class="fin-label">Conta (plano de contas)</label>
+                          <select id="fin-lanc-categoria" onchange="finAoMudarCategoria()" class="fin-input"></select>
                       </div>
                       <div id="fin-lanc-parceiro-box" class="hidden">
                           <label class="fin-label">Parceiro</label>
@@ -1637,10 +1637,7 @@ function finPopulaSelects() {
         selT.innerHTML = `<option value="">— selecione —</option>` + FIN_TIPOS.map(t => `<option value="${t}">${t}</option>`).join('');
     }
     const selC = document.getElementById('fin-lanc-categoria');
-    if (selC && !selC.options.length) {
-        selC.innerHTML = `<option value="">— selecione —</option>` + FIN_PLANO.map(g =>
-            `<optgroup label="${g.grupo}">` + g.contas.map(c => `<option value="${c}">${c}</option>`).join('') + `</optgroup>`).join('');
-    }
+    if (selC && !selC.options.length) finPopulaContas('');
     const fMes = document.getElementById('fin-filtro-mes');
     if (fMes && !fMes.options.length) {
         fMes.innerHTML = `<option value="">Todos os meses</option>` + FIN_MESES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
@@ -1741,7 +1738,7 @@ function finResetLancamentoForm(manterData) {
     if (!manterData) document.getElementById('fin-lanc-data').value = '';
     document.getElementById('fin-lanc-valor').value = '';
     document.getElementById('fin-lanc-tipo').value = '';
-    document.getElementById('fin-lanc-categoria').value = '';
+    finPopulaContas('');
     document.getElementById('fin-lanc-parceiro').value = '';
     document.getElementById('fin-lanc-descricao').value = '';
     document.getElementById('fin-lanc-previsto').checked = false;
@@ -1754,12 +1751,11 @@ function finResetLancamentoForm(manterData) {
 function finEditLancamento(id) {
     const l = FIN.lancamentos.find(x => x.id === id);
     if (!l) return;
-    finGarantirOpcaoCategoria(l.categoria);
     document.getElementById('fin-lanc-id').value = l.id;
     document.getElementById('fin-lanc-data').value = l.data || '';
     document.getElementById('fin-lanc-valor').value = l.valor;
     document.getElementById('fin-lanc-tipo').value = l.tipo || '';
-    document.getElementById('fin-lanc-categoria').value = l.categoria || '';
+    finPopulaContas(l.categoria || '');
     document.getElementById('fin-lanc-parceiro').value = l.parceiroId || '';
     document.getElementById('fin-lanc-descricao').value = l.descricao || '';
     document.getElementById('fin-lanc-previsto').checked = !!l.previsto;
@@ -1777,12 +1773,28 @@ function finBaixarPrevisto(id) {
     document.getElementById('fin-lanc-valor').focus();
 }
 
-// Lancamentos importados podem ter conta fora do plano atual; sem esta opcao o
-// select apagaria a conta ao editar.
-function finGarantirOpcaoCategoria(cat) {
+// Monta a lista de contas conforme o tipo escolhido e seleciona `cat`. Conta de
+// lancamento importado que esta fora do plano ou nao combina com o tipo ganha uma
+// opcao propria; sem ela, o select apagaria a conta ao editar.
+function finPopulaContas(cat) {
     const sel = document.getElementById('fin-lanc-categoria');
-    if (!cat || !sel || FIN_CONTAS.indexOf(cat) > -1 || [].some.call(sel.options, o => o.value === cat)) return;
-    sel.insertAdjacentHTML('beforeend', `<option value="${sanitize(cat)}">${sanitize(cat)} (fora do plano)</option>`);
+    const tipo = document.getElementById('fin-lanc-tipo').value;
+    sel.innerHTML = `<option value="">— selecione —</option>` + FIN_PLANO.map(g => {
+        const contas = g.contas.filter(c => finContaCombinaTipo(c, tipo));
+        return contas.length ? `<optgroup label="${g.grupo}">` + contas.map(c => `<option value="${c}">${c}</option>`).join('') + `</optgroup>` : '';
+    }).join('');
+    if (cat && ![].some.call(sel.options, o => o.value === cat)) {
+        const nota = FIN_CONTAS.indexOf(cat) > -1 ? 'não combina com o tipo' : 'fora do plano';
+        sel.insertAdjacentHTML('beforeend', `<option value="${sanitize(cat)}">${sanitize(cat)} (${nota})</option>`);
+    }
+    sel.value = cat;
+}
+
+// Trocar o tipo refaz a lista; a conta escolhida so fica se ainda combinar.
+function finAoMudarTipo() {
+    const cat = document.getElementById('fin-lanc-categoria').value;
+    finPopulaContas(finContaCombinaTipo(cat, document.getElementById('fin-lanc-tipo').value) ? cat : '');
+    finAoMudarCategoria();
 }
 
 // Parceiro so aparece quando a conta e de parceria (ou o lancamento ja tem um).
@@ -1797,14 +1809,13 @@ function finAtualizaCamposForm() {
     if (!repetir) document.getElementById('fin-lanc-repetir').checked = false;
 }
 
-// Escolher a conta define o tipo: 1.* Entrada, 2.* Saída (parceria tambem Saída,
-// que entra no Painel de Parcerias).
+// Sem tipo escolhido, a conta o define: 1.* Entrada, 2.* Saída (parceria tambem
+// Saída, que entra no Painel de Parcerias). Tipo ja escolhido nao e trocado.
 function finAoMudarCategoria() {
     const cat = document.getElementById('fin-lanc-categoria').value;
     const tipo = finTipoDaConta(cat);
-    // Ao editar, o tipo ja gravado (ex.: Recebimento Repasse) nao e sobrescrito.
-    const editando = document.getElementById('fin-lanc-id').value && document.getElementById('fin-lanc-tipo').value;
-    if (tipo && !editando) document.getElementById('fin-lanc-tipo').value = tipo;
+    const selT = document.getElementById('fin-lanc-tipo');
+    if (tipo && !selT.value) { selT.value = tipo; finPopulaContas(cat); }
     if (!finCategoriaDeParceria(cat)) document.getElementById('fin-lanc-parceiro').value = '';
     finAtualizaCamposForm();
     finPreviewLimite();
