@@ -1754,7 +1754,9 @@ function finEditLancamento(id) {
     document.getElementById('fin-lanc-id').value = l.id;
     document.getElementById('fin-lanc-data').value = l.data || '';
     document.getElementById('fin-lanc-valor').value = l.valor;
-    document.getElementById('fin-lanc-tipo').value = l.tipo || '';
+    // Especie gravada como Entrada (erro antigo) ja abre com o tipo certo.
+    const especieErrada = l.tipo === 'Entrada' && finTipoDaConta(l.categoria) === 'Espécie';
+    document.getElementById('fin-lanc-tipo').value = especieErrada ? 'Espécie' : l.tipo || '';
     finPopulaContas(l.categoria || '');
     document.getElementById('fin-lanc-parceiro').value = l.parceiroId || '';
     document.getElementById('fin-lanc-descricao').value = l.descricao || '';
@@ -1790,10 +1792,13 @@ function finPopulaContas(cat) {
     sel.value = cat;
 }
 
-// Trocar o tipo refaz a lista; a conta escolhida so fica se ainda combinar.
+// Trocar o tipo refaz a lista; a conta escolhida so fica se ainda combinar. Sair
+// de Especie para Entrada limpa a conta em especie, que so aceita o tipo Especie.
 function finAoMudarTipo() {
     const cat = document.getElementById('fin-lanc-categoria').value;
-    finPopulaContas(finContaCombinaTipo(cat, document.getElementById('fin-lanc-tipo').value) ? cat : '');
+    const tipo = document.getElementById('fin-lanc-tipo').value;
+    const mantem = finContaCombinaTipo(cat, tipo) && !(tipo === 'Entrada' && finTipoDaConta(cat) === 'Espécie');
+    finPopulaContas(mantem ? cat : '');
     finAoMudarCategoria();
 }
 
@@ -1810,12 +1815,13 @@ function finAtualizaCamposForm() {
 }
 
 // Sem tipo escolhido, a conta o define: 1.* Entrada, 2.* Saída (parceria tambem
-// Saída, que entra no Painel de Parcerias). Tipo ja escolhido nao e trocado.
+// Saída, que entra no Painel de Parcerias). Tipo ja escolhido nao e trocado,
+// exceto na conta em especie (1.04): como na planilha, ela e sempre Espécie.
 function finAoMudarCategoria() {
     const cat = document.getElementById('fin-lanc-categoria').value;
     const tipo = finTipoDaConta(cat);
     const selT = document.getElementById('fin-lanc-tipo');
-    if (tipo && !selT.value) { selT.value = tipo; finPopulaContas(cat); }
+    if (tipo && (!selT.value || tipo === 'Espécie')) { selT.value = tipo; finPopulaContas(cat); }
     if (!finCategoriaDeParceria(cat)) document.getElementById('fin-lanc-parceiro').value = '';
     finAtualizaCamposForm();
     finPreviewLimite();

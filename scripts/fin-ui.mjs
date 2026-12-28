@@ -292,7 +292,32 @@ try {
     "9.99.999 - Antiga",
   );
   await page.evaluate(() => finResetLancamentoForm());
-  console.log("OK: fora do plano, filtros, edicao e contas por tipo");
+  // 7c) Conta em especie: o tipo vira Espécie (nao soma no saldo)
+  const especie = "1.04.01 - Honorários - Recebimento em Espécie";
+  const tipoAtual = () => page.inputValue("#fin-lanc-tipo");
+  await page.selectOption("#fin-lanc-tipo", "Entrada");
+  await page.selectOption("#fin-lanc-categoria", especie);
+  assert.equal(await tipoAtual(), "Espécie");
+  assert.equal(await page.inputValue("#fin-lanc-categoria"), especie);
+  // voltar para Entrada limpa a conta e mostra todas as receitas
+  await page.selectOption("#fin-lanc-tipo", "Entrada");
+  assert.equal(await tipoAtual(), "Entrada");
+  assert.equal(await page.inputValue("#fin-lanc-categoria"), "");
+  assert.ok((await contas()).length > 1);
+  await page.evaluate(() => finResetLancamentoForm());
+  await page.selectOption("#fin-lanc-categoria", especie);
+  assert.equal(await tipoAtual(), "Espécie");
+  // lancamento antigo gravado como Entrada abre com o tipo certo
+  await page.evaluate((categoria) => {
+    const l = { id: "esp1", data: "2026-01-05", ano: 2026, mes: 1, valor: 10 };
+    FIN.lancamentos.push({ ...l, tipo: "Entrada", categoria });
+    finEditLancamento("esp1");
+    FIN.lancamentos.pop();
+  }, especie);
+  assert.equal(await tipoAtual(), "Espécie");
+  assert.equal(await page.inputValue("#fin-lanc-categoria"), especie);
+  await page.evaluate(() => finResetLancamentoForm());
+  console.log("OK: fora do plano, filtros, edicao, contas por tipo e especie");
 
   // 8) Conta garantida: id = data (mesma data nunca duplica)
   assert.deepEqual(

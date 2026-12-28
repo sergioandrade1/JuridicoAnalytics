@@ -23,7 +23,7 @@ Guardado em `configFinanceiro/{ano}` no Firestore. Se as regras ainda não liber
 Saldo corrente: só Entrada soma e Saída subtrai (Repasse, Despesa Conta PF, Recebimento Repasse e Espécie não movem o saldo).
 
 ## Financeiro: formulário de lançamento
-O tipo filtra as contas (`finContaCombinaTipo`): Entrada mostra 1.*; Espécie, 1.04; os demais, 2.*. Sem tipo, aparecem todas e a conta escolhida preenche o tipo. Ao editar, conta antiga fora do plano ou incompatível continua selecionada, com aviso.
+O tipo filtra as contas (`finContaCombinaTipo`): Entrada mostra 1.*; Espécie, 1.04; os demais, 2.*. Sem tipo, aparecem todas e a conta escolhida preenche o tipo. A conta 1.04 (recebimento em espécie) sempre muda o tipo para Espécie, inclusive ao abrir para edição um lançamento antigo gravado como Entrada: é só registro e não move o saldo, como na planilha. Ao editar, conta antiga fora do plano ou incompatível continua selecionada, com aviso.
 
 ## Financeiro: Fluxo de Caixa
 Aba "Fluxo de Caixa": conta × mês calculado de `finFluxoMensal`. Casa a conta pelo código (texto antes de " - "); cada linha soma só os tipos que a planilha soma (1.01–1.03 Entrada; 1.04 Espécie; 2.* Saída e Recebimento Repasse). Contas fora do plano ou tipos incompatíveis (ex.: vazio, Despesa Conta PF) aparecem em "Fora do plano / tipo incompatível", fora dos totais. O saldo corrente da lista só move com Entrada e Saída, como na planilha. Clique numa célula abre Lançamentos filtrado por conta e mês.

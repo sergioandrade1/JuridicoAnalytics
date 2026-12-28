@@ -15,6 +15,8 @@ test("plano de contas tem as 86 contas e codigos unicos", () => {
 test("tipo vem do codigo da conta", () => {
   assert.equal(finTipoDaConta("1.01.04 - Honorários - Mensal"), "Entrada");
   assert.equal(finTipoDaConta("2.05.003 - Tarifas Bancárias"), "Saída");
+  const especie = "1.04.01 - Honorários - Recebimento em Espécie";
+  assert.equal(finTipoDaConta(especie), "Espécie");
   assert.equal(finTipoDaConta("3.01.001 - Outra"), null);
   assert.equal(finTipoDaConta(""), null);
 });
