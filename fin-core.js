@@ -20,9 +20,11 @@ const FIN_PLANO = [
 
 const FIN_CONTAS = FIN_PLANO.reduce((acc, g) => acc.concat(g.contas), []);
 
-// Contas 1.* sao entradas e 2.* saidas (mesma regra da coluna "Tipo no Fluxo").
+// Contas 1.* sao entradas e 2.* saidas (mesma regra da coluna "Tipo no Fluxo");
+// 1.04 (recebimento em especie) e so registro: tipo Especie, nao move o saldo.
 function finTipoDaConta(conta) {
     const c = String(conta || '').trim();
+    if (c.indexOf('1.04.') === 0) return 'Espécie';
     if (c.indexOf('1.') === 0) return 'Entrada';
     if (c.indexOf('2.') === 0) return 'Saída';
     return null;
