@@ -1,7 +1,11 @@
-# Site estatico: os arquivos ficam na raiz do repositorio e nao ha etapa de
-# build. Sem esta configuracao a Netlify tentaria adivinhar um framework.
-# Os cabecalhos de cache ficam no arquivo _headers, que vale tanto para o
-# deploy automatico quanto para um deploy manual por linha de comando.
+# Site estatico, sem etapa de build. O comando so copia para dist/ os arquivos
+# do app: documentos internos, regras e testes nao vao para o ar.
+# Os cabecalhos ficam em _headers, copiado junto. Deploy manual: rode o mesmo
+# comando e publique a pasta dist, nunca a raiz.
 [build]
-  publish = "."
-  command = ""
+  publish = "dist"
+  command = "rm -rf dist && mkdir dist && cp index.html style.css _headers favicon.png logo.png *.js dist/"
+
+[build.environment]
+  # Tudo no package.json e ferramenta de desenvolvimento.
+  NPM_FLAGS = "--omit=dev"

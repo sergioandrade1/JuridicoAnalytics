@@ -10,6 +10,8 @@ function toggleSheetsMenu(){const l=document.getElementById('sheets-list'),i=doc
 const firebaseConfig={apiKey:"AIzaSyAZkCZYEN_X5Y_jomWrinhC_u6ui9vg0os",authDomain:"juridico-analytics.firebaseapp.com",projectId:"juridico-analytics",storageBucket:"juridico-analytics.firebasestorage.app",messagingSenderId:"513370989421",appId:"1:513370989421:web:050c30cc43eb7b0c65b064"};
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth();
+// Fechar a aba encerra a sessao; a planilha importada tambem fica so na aba.
+auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(e=>console.warn('Sessao por aba indisponivel:',e.message));
 
 // ── State ──
 let rawData=[],filteredData=[],currentWorkbook=null,charts={},activeTabId='overview',deadlineFilterActive='all',sidebarCollapsed=false;
@@ -135,20 +137,31 @@ function startTaglineRotation(){const el=document.getElementById('tagline-text')
 document.addEventListener('DOMContentLoaded',()=>{
     updateChartColors();setupFileZones();setupSearchListeners();
     if(localStorage.getItem('sidebarCollapsed')==='1'){sidebarCollapsed=true;document.getElementById('sidebar').classList.add('collapsed');document.querySelector('#sidebar-toggle-btn i').className='fa-solid fa-bars-staggered text-sm';}
+    [DB_KEY,USER_KEY].forEach(k=>localStorage.removeItem(k)); // copias deixadas por versoes antigas
+    loadSavedCredentials(); // apaga ja a senha antiga, mesmo com sessao aberta
     auth.onAuthStateChanged((user)=>{
-        const sd=localStorage.getItem(DB_KEY),su=localStorage.getItem(USER_KEY);
-        if(user&&sd){try{rawData=JSON.parse(sd);loginSuccess(su||user.email.split('@')[0]);}catch(e){localStorage.removeItem(DB_KEY);showLoginCard();}}
+        if(user)startIdleTracking();
+        const sd=sessionStorage.getItem(DB_KEY),su=sessionStorage.getItem(USER_KEY);
+        if(user&&sd){try{rawData=JSON.parse(sd);loginSuccess(su||user.email.split('@')[0]);}catch(e){sessionStorage.removeItem(DB_KEY);showLoginCard();}}
         else if(user&&!sd){_authenticatedUser=user;showLoginCard();setTimeout(()=>goToStep2(user),120);}
         else{showLoginCard();}
     });
 });
 function showLoginCard(){const sc=document.getElementById('session-card');if(sc)sc.classList.add('hidden');document.getElementById('login-card').classList.remove('hidden');startTaglineRotation();loadSavedCredentials();}
 function restoreSession(){location.reload();}
-function newAnalysis(){localStorage.removeItem(DB_KEY);location.reload();}
+function newAnalysis(){sessionStorage.removeItem(DB_KEY);location.reload();}
 
-// ── Lembrar senha ──
-function loadSavedCredentials(){try{const s=JSON.parse(localStorage.getItem(REMEMBER_KEY)||'null');if(s&&s.email){const ei=document.getElementById('userNameInput'),pi=document.getElementById('passwordInput'),cb=document.getElementById('rememberMe');if(ei)ei.value=s.email;if(pi&&s.pass){try{pi.value=atob(s.pass);}catch(e){}}if(cb)cb.checked=true;}}catch(e){}}
-function saveCredentials(em,pw){try{localStorage.setItem(REMEMBER_KEY,JSON.stringify({email:em,pass:btoa(pw)}));}catch(e){}}
+// ── Lembrar e-mail ──
+// So o e-mail. Versoes antigas guardavam a senha: ao abrir, ela e apagada.
+function loadSavedCredentials() {
+    let email = '';
+    try { email = (JSON.parse(localStorage.getItem(REMEMBER_KEY) || 'null') || {}).email || ''; } catch { /* registro invalido */ }
+    if (!email) { clearSavedCredentials(); return; }
+    saveCredentials(email);
+    document.getElementById('userNameInput').value = email;
+    document.getElementById('rememberMe').checked = true;
+}
+function saveCredentials(email) { try { localStorage.setItem(REMEMBER_KEY, JSON.stringify({ email: email })); } catch { /* sem storage: so nao lembra */ } }
 function clearSavedCredentials(){localStorage.removeItem(REMEMBER_KEY);}
 
 // ── Auto-logout por inatividade (30 min) ──
@@ -166,7 +179,7 @@ function authStep1(){
     document.getElementById('login-error').classList.add('hidden');
     if(!email||!pass){showError('Preencha o e-mail e a senha.');return;}
     const orig=btn.innerHTML;btn.innerHTML='<i class="fa-solid fa-spinner fa-spin mr-2"></i>Verificando...';btn.disabled=true;
-    auth.signInWithEmailAndPassword(email,pass).then(cred=>{_authenticatedUser=cred.user;btn.innerHTML=orig;btn.disabled=false;const cb=document.getElementById('rememberMe');if(cb&&cb.checked)saveCredentials(email,pass);else clearSavedCredentials();goToStep2(cred.user);}).catch(err=>{btn.innerHTML=orig;btn.disabled=false;let m='Acesso negado.';if(err.code==='auth/user-not-found'||err.code==='auth/invalid-credential')m='Usuário ou senha incorretos.';else if(err.code==='auth/invalid-email')m='E-mail inválido.';else if(err.code==='auth/too-many-requests')m='Muitas tentativas. Aguarde.';showError(m);});
+    auth.signInWithEmailAndPassword(email,pass).then(cred=>{_authenticatedUser=cred.user;btn.innerHTML=orig;btn.disabled=false;const cb=document.getElementById('rememberMe');if(cb&&cb.checked)saveCredentials(email);else clearSavedCredentials();goToStep2(cred.user);}).catch(err=>{btn.innerHTML=orig;btn.disabled=false;let m='Acesso negado.';if(err.code==='auth/user-not-found'||err.code==='auth/invalid-credential')m='Usuário ou senha incorretos.';else if(err.code==='auth/invalid-email')m='E-mail inválido.';else if(err.code==='auth/too-many-requests')m='Muitas tentativas. Aguarde.';showError(m);});
 }
 
 // ── Wizard: Go to step 2 ──
@@ -204,8 +217,8 @@ function proceedAfterUpload(){
     if(!user){showUploadError('Sessão expirada. Faça login novamente.');setTimeout(goToStep1,800);return;}
     const btn=document.getElementById('btn-proceed'),orig=btn.innerHTML;
     btn.innerHTML='<i class="fa-solid fa-spinner fa-spin mr-2"></i>Carregando...';btn.disabled=true;
-    try{localStorage.setItem(DB_KEY,JSON.stringify(rawData));}catch(e){setTimeout(()=>showToast('⚠️ Cache local cheio.','warning'),1500);}
-    const name=user.email.split('@')[0];localStorage.setItem(USER_KEY,name);
+    try{sessionStorage.setItem(DB_KEY,JSON.stringify(rawData));}catch(e){setTimeout(()=>showToast('⚠️ Cache local cheio.','warning'),1500);}
+    const name=user.email.split('@')[0];sessionStorage.setItem(USER_KEY,name);
     loginSuccess(name);btn.innerHTML=orig;btn.disabled=false;
 }
 
@@ -218,7 +231,7 @@ function loginSuccess(name){
     filteredData=[...rawData];document.getElementById('sidebar-total').innerText=rawData.length;updateDashboard();
     startIdleTracking();
 }
-function logout(){stopIdleTracking();auth.signOut().then(()=>{localStorage.removeItem(DB_KEY);localStorage.removeItem(USER_KEY);location.reload();});}
+function logout(){stopIdleTracking();auth.signOut().then(()=>{sessionStorage.removeItem(DB_KEY);sessionStorage.removeItem(USER_KEY);location.reload();});}
 
 // ── Demo data ──
 function loadDemoData(){

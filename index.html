@@ -6,14 +6,14 @@
     <title>Juridico Analytics - Gestão ADM</title>
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="apple-touch-icon" href="favicon.png">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js" integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS" crossorigin="anonymous"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js" integrity="sha384-SALc35EccAf6RzGw4iNsyj7kTPr33K7RoGzYu+7heZhT8s0GZouafRiCg1qy44AS" crossorigin="anonymous"></script>
 
     <script>
     // ── PROTEÇÃO: Anti-iframe ──
@@ -179,7 +179,7 @@
                     </div>
                     <div class="flex items-center gap-2.5">
                         <input type="checkbox" id="rememberMe" class="w-4 h-4 rounded cursor-pointer flex-shrink-0" style="accent-color:#cbd5e1">
-                        <label for="rememberMe" class="text-xs cursor-pointer select-none" style="color:rgba(203,213,225,.5)"><i class="fa-solid fa-shield-halved mr-1 text-[10px]" style="color:rgba(203,213,225,.35)"></i>Lembrar e-mail e senha</label>
+                        <label for="rememberMe" class="text-xs cursor-pointer select-none" style="color:rgba(203,213,225,.5)"><i class="fa-solid fa-shield-halved mr-1 text-[10px]" style="color:rgba(203,213,225,.35)"></i>Lembrar e-mail</label>
                     </div>
                     <button onclick="authStep1()" id="btn-login" class="w-full py-3 btn-silver rounded-xl transition-all flex items-center justify-center gap-2 font-bold mt-1">
                         <span>Verificar Acesso</span><i class="fa-solid fa-arrow-right" style="color:var(--petrol-deep)"></i>
@@ -325,6 +325,7 @@
         <button onclick="switchTab('fin-garantia',this)" class="nav-item fin-nav w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm"><i class="fa-solid fa-scale-balanced w-5 text-center flex-shrink-0"></i><span class="sidebar-label">Conta Garantida</span></button>
         <button onclick="switchTab('fin-lancamentos',this)" class="nav-item fin-nav w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm"><i class="fa-solid fa-money-bill-transfer w-5 text-center flex-shrink-0"></i><span class="sidebar-label">Lançamentos</span></button>
         <button onclick="switchTab('fin-parceiros',this)" class="nav-item fin-nav w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm"><i class="fa-solid fa-address-book w-5 text-center flex-shrink-0"></i><span class="sidebar-label">Parceiros</span></button>
+        <button onclick="switchTab('fin-previsao',this)" class="nav-item fin-nav w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm"><i class="fa-solid fa-calendar-plus w-5 text-center flex-shrink-0"></i><span class="sidebar-label">Preparar ano</span></button>
         <button onclick="switchTab('fin-import',this)" class="nav-item fin-nav w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm"><i class="fa-solid fa-file-import w-5 text-center flex-shrink-0"></i><span class="sidebar-label">Importar planilha</span></button>
         <p class="sidebar-label px-3 mt-2 text-[10px]" style="color:rgba(203,213,225,.4)">Sessão: <span id="fin-auth-state">—</span></p>
       </div>
@@ -613,12 +614,14 @@
                       <p class="text-[11px] text-slate-500 mt-0.5">Conta × mês, calculado dos lançamentos. Clique num grupo para abrir e num valor para ver os lançamentos.</p>
                   </div>
                   <div class="flex items-center gap-2">
+                      <label class="flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" id="fin-fluxo-previstos" checked onchange="finRenderFluxo()"> Incluir previstos</label>
                       <select id="fin-fluxo-ano" onchange="finSetAno(this.value)" class="fin-input-sm"></select>
                       <button onclick="finFluxoToggleTudo()" class="py-1.5 px-3 text-xs font-semibold rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors">Abrir/fechar grupos</button>
                       <button onclick="finExportFluxo()" class="py-1.5 px-3 text-xs font-semibold rounded-lg border border-[#960018]/20 text-[#960018] hover:bg-[#960018]/5 transition-colors"><i class="fa-solid fa-file-excel mr-1"></i>Exportar</button>
                   </div>
               </div>
               <div id="fin-fluxo-erro" class="hidden m-3"></div>
+              <div id="fin-fluxo-aviso" class="hidden px-4 py-2 text-xs text-sky-800 bg-sky-50 border-b border-sky-100"></div>
               <div class="overflow-x-auto custom-scrollbar max-h-[75vh]">
                   <table class="text-sm text-left text-slate-600 w-full">
                       <thead id="fin-fluxo-head" class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-100 sticky top-0 z-10"></thead>
@@ -708,6 +711,10 @@
                           <label class="fin-label">Parceiro</label>
                           <select id="fin-lanc-parceiro" onchange="finPreviewLimite()" class="fin-input"></select>
                       </div>
+                      <div class="space-y-1 text-xs text-slate-600">
+                          <label class="flex items-center gap-2"><input type="checkbox" id="fin-lanc-previsto" onchange="finAtualizaCamposForm()"> Previsto (ainda não pago/recebido)</label>
+                          <label id="fin-lanc-repetir-box" class="hidden flex items-center gap-2"><input type="checkbox" id="fin-lanc-repetir"> Repetir todo mês até dezembro</label>
+                      </div>
                       <div id="fin-lanc-alerta" class="hidden text-xs rounded-lg p-3 border"></div>
                       <div id="fin-lanc-erro" class="hidden text-xs rounded-lg p-3 border border-red-100 bg-red-50 text-red-600"></div>
                       <div class="flex gap-2 pt-1">
@@ -720,12 +727,14 @@
               <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
                   <div class="p-4 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center gap-2">
                       <h3 class="font-bold text-[#4A0404] text-base mr-auto">Lançamentos</h3>
+                      <select id="fin-lanc-ano" aria-label="Ano" onchange="finSetAno(this.value)" class="fin-input-sm"></select>
                       <label class="fin-label !mb-0">Saldo inicial do ano</label>
                       <input type="number" step="0.01" id="fin-saldo-inicial" onchange="finSalvarSaldoInicial()" class="fin-input-sm w-32 text-right" placeholder="0,00">
                       <select id="fin-filtro-mes" onchange="finRenderLancamentos()" class="fin-input-sm"></select>
                       <select id="fin-filtro-parceiro" onchange="finRenderLancamentos()" class="fin-input-sm"></select>
                       <select id="fin-filtro-tipo" onchange="finRenderLancamentos()" class="fin-input-sm"></select>
                       <select id="fin-filtro-conta" onchange="finRenderLancamentos()" class="fin-input-sm max-w-[14rem]"></select>
+                      <select id="fin-filtro-situacao" aria-label="Situação" onchange="finRenderLancamentos()" class="fin-input-sm"><option value="">Realizados e previstos</option><option value="realizado">Só realizados</option><option value="previsto">Só previstos</option></select>
                       <button id="fin-limpar-filtros" onclick="finLimparFiltros()" class="hidden py-1.5 px-3 text-xs font-semibold rounded-lg border border-amber-300 bg-amber-50 text-amber-800">Limpar filtros ✕</button>
                   </div>
                   <div id="fin-saldo-erro" class="hidden m-3"></div>
@@ -793,6 +802,35 @@
                           <tbody id="fin-parc-body" class="divide-y divide-slate-100"></tbody>
                       </table>
                   </div>
+              </div>
+          </div>
+      </div>
+
+      <div id="tab-fin-previsao" class="tab-content hidden fade-in space-y-6">
+          <div class="fin-scope bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+              <div class="p-4 border-b border-slate-100 bg-[#960018]/5 flex flex-wrap justify-between items-center gap-3">
+                  <div>
+                      <h3 class="font-bold text-[#4A0404] text-base">Preparar ano</h3>
+                      <p class="text-[11px] text-slate-500 mt-0.5">Compara os meses do ano anterior e separa o que é fixo. Ajuste o valor, o dia e os meses, e lance como previstos. O ano anterior não é alterado.</p>
+                  </div>
+                  <select id="prev-ano" aria-label="Ano a preparar" onchange="prevCarregar()" class="fin-input-sm"></select>
+              </div>
+              <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+                  <div id="prev-saldos"></div>
+                  <button id="prev-saldos-btn" onclick="prevSalvarSaldos()" disabled class="py-1.5 px-3 text-xs font-semibold rounded-lg border border-[#960018]/20 text-[#960018] hover:bg-[#960018]/5 disabled:opacity-40">Usar como saldo inicial</button>
+              </div>
+              <div id="prev-status" class="hidden m-3"></div>
+              <div class="overflow-x-auto custom-scrollbar max-h-[60vh]">
+                  <table class="w-full text-sm text-left text-slate-600">
+                      <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-100 sticky top-0">
+                          <tr><th class="px-3 py-3"></th><th class="px-3 py-3">Conta</th><th class="px-3 py-3">Tipo</th><th class="px-3 py-3">Mês a mês</th><th class="px-3 py-3">Por que caiu aqui</th><th class="px-3 py-3">Valor/mês</th><th class="px-3 py-3">Dia</th><th class="px-3 py-3">Meses</th></tr>
+                      </thead>
+                      <tbody id="prev-body" class="divide-y divide-slate-100"></tbody>
+                  </table>
+              </div>
+              <div class="p-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                  <div id="prev-resumo" class="text-xs text-slate-600"></div>
+                  <button id="prev-gravar" onclick="prevGravar()" disabled class="py-2.5 px-4 bg-[#960018] hover:bg-[#7d0014] text-white text-sm font-bold rounded-xl disabled:opacity-40">Lançar previstos</button>
               </div>
           </div>
       </div>
@@ -1029,6 +1067,7 @@
 
 <script src="app.js"></script>
 <script src="fin-core.js"></script>
+<script src="previsao-core.js"></script>
 
 <script>
 /* ==================================================================
@@ -1062,7 +1101,8 @@ const FIN = {
     parceiros: [],      // todos os parceiros
     lancamentos: [],    // apenas do ano selecionado
     importBuffer: null,
-    vinculo: null
+    vinculo: null,
+    fusoes: {}          // grafias juntadas (configFinanceiro/nomes)
 };
 
 // ---------- helpers ----------
@@ -1220,6 +1260,8 @@ async function finLoadConfig() {
             FIN.saldoInicial = Number(d.data().saldoInicial) || 0;
             FIN.garantiaInicial = Number(d.data().garantiaInicial) || 0;
         }
+        const nomes = await FIN.db.collection('configFinanceiro').doc('nomes').get();
+        FIN.fusoes = (nomes.exists && nomes.data().fusoes) || {};
         finMsg('fin-saldo-erro', '');
         finMsg('fin-fluxo-erro', '');
     } catch (e) {
@@ -1242,7 +1284,7 @@ async function finSalvarSaldoInicial() {
         finMsg('fin-saldo-erro', '');
         finMsg('fin-fluxo-erro', '');
     } catch (e) {
-        finMsg('fin-saldo-erro', 'Não salvou no Firestore (' + e.message + '). O valor vale só até recarregar a página; peça para liberar configFinanceiro nas regras.', 'erro');
+        finMsg('fin-saldo-erro', 'Não salvou no Firestore (' + sanitize(e.message) + '). O valor vale só até recarregar a página; peça para liberar configFinanceiro nas regras.', 'erro');
     }
     finRenderLancamentos();
     finRenderFluxo();
@@ -1268,15 +1310,16 @@ async function finLoadAno() {
     }
 }
 
+const FIN_SELECTS_ANO = ['fin-painel-ano', 'fin-fluxo-ano', 'fin-lanc-ano'];
 function finSetAno(ano) {
     FIN.ano = Number(ano);
-    ['fin-painel-ano', 'fin-fluxo-ano'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ano; });
+    FIN_SELECTS_ANO.forEach(id => { const el = document.getElementById(id); if (el) el.value = ano; });
     finLoadAno();
 }
 
 function finPopulaAnos() {
     const atual = new Date().getFullYear();
-    ['fin-painel-ano', 'fin-fluxo-ano'].forEach(id => {
+    FIN_SELECTS_ANO.forEach(id => {
         const sel = document.getElementById(id);
         if (!sel || sel.options.length) return;
         for (let a = atual + 1; a >= atual - 5; a--) {
@@ -1297,7 +1340,7 @@ function finPopulaAnos() {
 // PF). O drill-down usa exatamente este filtro, para o extrato nunca divergir
 // do numero mostrado na celula.
 function finEhDistribuicao(l) {
-    if (!l.parceiroId) return false;
+    if (!l.parceiroId || l.previsto) return false;
     // Casa pelo codigo da conta (2.02.001/2.02.002), nao pelo texto exato: um
     // espaco a mais ou um acento trocado na planilha faria o painel ignorar o
     // lancamento sem avisar ninguem.
@@ -1377,7 +1420,7 @@ function finFecharExtrato() {
 
 function finDataBR(iso) {
     const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-    return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || '—');
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : (sanitize(iso) || '—'); // texto livre vai para HTML
 }
 
 function finExportExtrato() {
@@ -1560,7 +1603,7 @@ async function finSalvarParceiro() {
         finResetParceiroForm();
         await finLoadAno();
     } catch (e) {
-        finMsg('fin-parc-erro', 'Erro ao salvar: ' + e.message, 'erro');
+        finMsg('fin-parc-erro', 'Erro ao salvar: ' + sanitize(e.message), 'erro');
     }
 }
 
@@ -1575,8 +1618,7 @@ async function finExcluirParceiro(id) {
         return;
     }
     if (!confirm(`Excluir o parceiro "${p.nome}"?`)) return;
-    await FIN.db.collection('parceiros').doc(id).delete();
-    await finLoadAno();
+    if (await finApagar('parceiros', [p])) await finLoadAno();
 }
 
 // ---------- CRUD LANÇAMENTOS ----------
@@ -1631,8 +1673,12 @@ function finRenderLancamentos() {
     if (inp && document.activeElement !== inp) inp.value = FIN.saldoInicial || '';
 
     // Saldo corrente calculado no ano inteiro; os filtros so escondem linhas.
-    const calc = finCalcSaldos(FIN.lancamentos, FIN.saldoInicial);
-    const lista = calc.ordem.filter(l => {
+    // Previstos aparecem na lista, mas nao movem o saldo.
+    const fSit = document.getElementById('fin-filtro-situacao').value;
+    const sep = prevSeparar(FIN.lancamentos);
+    const calc = finCalcSaldos(sep.realizados, FIN.saldoInicial);
+    const lista = finCalcSaldos(FIN.lancamentos, 0).ordem.filter(l => {
+        if (fSit && (fSit === 'previsto') !== !!l.previsto) return false;
         if (fMes && Number(l.mes) !== Number(fMes)) return false;
         if (fTipo && l.tipo !== fTipo) return false;
         if (fConta && finCodigoConta(l.categoria) !== (fConta === '__sem__' ? '' : fConta)) return false;
@@ -1641,11 +1687,24 @@ function finRenderLancamentos() {
         return true;
     });
 
-    document.getElementById('fin-limpar-filtros').classList.toggle('hidden', !(fMes || fParc || fTipo || fConta));
+    document.getElementById('fin-limpar-filtros').classList.toggle('hidden', !(fMes || fParc || fTipo || fConta || fSit));
     const cel = (rot, v, cor) => `<div class="bg-white py-2"><div class="text-[10px] uppercase text-slate-400 font-bold">${rot}</div><div class="font-bold ${cor}">${finBRL(v)}</div></div>`;
     document.getElementById('fin-lanc-resumo').innerHTML =
         cel('Entradas no ano', calc.entradas, 'text-emerald-600') + cel('Saídas no ano', calc.saidas, 'text-red-600')
         + cel('Saldo atual', calc.saldoFinal, calc.saldoFinal < 0 ? 'text-red-600' : 'text-slate-700');
+    if (sep.abertos.length) {
+        const prev = finCalcSaldos(sep.abertos, calc.saldoFinal);
+        document.getElementById('fin-lanc-resumo').innerHTML += cel('Previsto a receber', prev.entradas, 'text-emerald-600')
+            + cel('Previsto a pagar', prev.saidas, 'text-red-600')
+            + cel('Saldo projetado', prev.saldoFinal, prev.saldoFinal < 0 ? 'text-red-600' : 'text-slate-700');
+    }
+    const agora = new Date();
+    const hoje = prevData(agora.getFullYear(), agora.getMonth() + 1, agora.getDate());
+    const selo = l => {
+        const [txt, cor] = sep.cobertos.has(l.id) ? ['já lançado', 'bg-slate-100 text-slate-500']
+            : l.data < hoje ? ['previsto · vencido', 'bg-amber-100 text-amber-800'] : ['previsto', 'bg-sky-100 text-sky-700'];
+        return ` <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${cor}">${txt}</span>`;
+    };
 
     if (!lista.length) {
         body.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400 text-sm">Nenhum lançamento em ${FIN.ano} com esses filtros.</td></tr>`;
@@ -1658,11 +1717,12 @@ function finRenderLancamentos() {
         return `<tr class="hover:bg-slate-50/60">
             <td class="px-4 py-2.5 whitespace-nowrap text-xs">${finDataBR(l.data)}</td>
             <td class="px-4 py-2.5 text-xs">${sanitize(l.tipo) || '<span class="text-red-400">(vazio)</span>'}</td>
-            <td class="px-4 py-2.5 text-xs font-medium text-slate-700">${sanitize(l.descricao)}${p ? ` <span class="text-[10px] text-[#960018]">· ${sanitize(p.nome)}</span>` : ''}</td>
+            <td class="px-4 py-2.5 text-xs font-medium text-slate-700">${sanitize(l.descricao)}${p ? ` <span class="text-[10px] text-[#960018]">· ${sanitize(p.nome)}</span>` : ''}${l.previsto ? selo(l) : ''}</td>
             <td class="px-4 py-2.5 text-[11px] text-slate-500">${sanitize(l.categoria)}</td>
             <td class="px-4 py-2.5 text-right text-xs font-semibold ${sinal > 0 ? 'text-emerald-600' : sinal < 0 ? 'text-red-600' : 'text-slate-600'}">${finBRL(l.valor)}</td>
-            <td class="px-4 py-2.5 text-right text-xs ${saldo < 0 ? 'text-red-600' : 'text-slate-500'}">${finBRL(saldo)}</td>
+            <td class="px-4 py-2.5 text-right text-xs ${saldo < 0 ? 'text-red-600' : 'text-slate-500'}">${l.previsto ? '—' : finBRL(saldo)}</td>
             <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                ${l.previsto && !sep.cobertos.has(l.id) ? `<button onclick="finBaixarPrevisto(${jsArg(l.id)})" title="Dar baixa (pago/recebido)" class="text-emerald-600 hover:text-emerald-800 px-1"><i class="fa-solid fa-check text-xs"></i></button>` : ''}
                 <button onclick="finEditLancamento(${jsArg(l.id)})" class="text-slate-400 hover:text-[#960018] px-1"><i class="fa-solid fa-pen text-xs"></i></button>
                 <button onclick="finExcluirLancamento(${jsArg(l.id)})" class="text-slate-400 hover:text-red-500 px-1"><i class="fa-solid fa-trash text-xs"></i></button>
             </td>
@@ -1672,7 +1732,7 @@ function finRenderLancamentos() {
 
 // manterData: apos salvar, a data fica para o proximo lancamento do mesmo dia.
 function finLimparFiltros() {
-    ['fin-filtro-mes', 'fin-filtro-parceiro', 'fin-filtro-tipo', 'fin-filtro-conta'].forEach(id => { document.getElementById(id).value = ''; });
+    ['fin-filtro-mes', 'fin-filtro-parceiro', 'fin-filtro-tipo', 'fin-filtro-conta', 'fin-filtro-situacao'].forEach(id => { document.getElementById(id).value = ''; });
     finRenderLancamentos();
 }
 
@@ -1684,6 +1744,7 @@ function finResetLancamentoForm(manterData) {
     document.getElementById('fin-lanc-categoria').value = '';
     document.getElementById('fin-lanc-parceiro').value = '';
     document.getElementById('fin-lanc-descricao').value = '';
+    document.getElementById('fin-lanc-previsto').checked = false;
     document.getElementById('fin-lanc-form-title').innerText = 'Novo Lançamento';
     finAtualizaCamposForm();
     finMsg('fin-lanc-alerta', '');
@@ -1701,9 +1762,19 @@ function finEditLancamento(id) {
     document.getElementById('fin-lanc-categoria').value = l.categoria || '';
     document.getElementById('fin-lanc-parceiro').value = l.parceiroId || '';
     document.getElementById('fin-lanc-descricao').value = l.descricao || '';
+    document.getElementById('fin-lanc-previsto').checked = !!l.previsto;
     document.getElementById('fin-lanc-form-title').innerText = 'Editar Lançamento';
     finAtualizaCamposForm();
     finPreviewLimite();
+}
+
+// Baixa: abre o previsto no formulario para conferir data e valor reais; ao
+// salvar, vira realizado e passa a contar no saldo.
+function finBaixarPrevisto(id) {
+    finEditLancamento(id);
+    document.getElementById('fin-lanc-previsto').checked = false;
+    document.getElementById('fin-lanc-form-title').innerText = 'Dar baixa: confira data e valor';
+    document.getElementById('fin-lanc-valor').focus();
 }
 
 // Lancamentos importados podem ter conta fora do plano atual; sem esta opcao o
@@ -1720,6 +1791,10 @@ function finAtualizaCamposForm() {
     const par = document.getElementById('fin-lanc-parceiro');
     const mostrar = finCategoriaDeParceria(cat) || !!par.value;
     document.getElementById('fin-lanc-parceiro-box').classList.toggle('hidden', !mostrar);
+    // Repetir so vale para um previsto novo.
+    const repetir = document.getElementById('fin-lanc-previsto').checked && !document.getElementById('fin-lanc-id').value;
+    document.getElementById('fin-lanc-repetir-box').classList.toggle('hidden', !repetir);
+    if (!repetir) document.getElementById('fin-lanc-repetir').checked = false;
 }
 
 // Escolher a conta define o tipo: 1.* Entrada, 2.* Saída (parceria tambem Saída,
@@ -1738,7 +1813,7 @@ function finAoMudarCategoria() {
 // Soma já distribuída no mês, opcionalmente ignorando um lançamento (edição).
 function finDistribuidoNoMes(parceiroId, mes, ignorarId) {
     return FIN.lancamentos.reduce((acc, l) => {
-        if (l.id === ignorarId) return acc;
+        if (l.id === ignorarId || l.previsto) return acc;
         if (l.parceiroId !== parceiroId) return acc;
         if (Number(l.mes) !== Number(mes)) return acc;
         if (FIN_CATEGORIAS_PARCERIA.indexOf(l.categoria) === -1) return acc;
@@ -1813,13 +1888,20 @@ async function finSalvarLancamento() {
         parceiroId: parceiroId,
         parceiroNome: p ? p.nome : null,
         descricao: descricao,
+        previsto: document.getElementById('fin-lanc-previsto').checked,
         origem: 'manual',
         importId: null,
         atualizadoEm: firebase.firestore.FieldValue.serverTimestamp(),
         atualizadoPor: FIN.user ? FIN.user.email : null
     };
+    // Previsto gerado em lote continua no lote ao ser editado; a baixa tira dele,
+    // para "Remover import" nunca apagar o que ja foi pago.
+    if (id && payload.previsto) { delete payload.importId; delete payload.origem; }
     try {
-        if (id) {
+        if (document.getElementById('fin-lanc-repetir').checked) {
+            const linha = Object.assign({}, payload, { chave: prevChave(payload), dia: Number(data.split('-')[2]), de: mes, ate: 12 });
+            await prevGravarLista(prevGerar([linha], ano, []).novos, 'repeticao_' + ano + '_' + Date.now());
+        } else if (id) {
             await FIN.db.collection('lancamentos').doc(id).update(payload);
         } else {
             payload.criadoEm = firebase.firestore.FieldValue.serverTimestamp();
@@ -1828,22 +1910,45 @@ async function finSalvarLancamento() {
         }
         if (ano !== FIN.ano) {
             FIN.ano = ano;
-            const sel = document.getElementById('fin-painel-ano');
-            if (sel) sel.value = ano;
+            FIN_SELECTS_ANO.forEach(s => { document.getElementById(s).value = ano; });
         }
         finResetLancamentoForm(true);
         await finLoadAno();
         document.getElementById('fin-lanc-descricao').focus();
     } catch (e) {
-        finMsg('fin-lanc-erro', 'Erro ao salvar: ' + e.message, 'erro');
+        finMsg('fin-lanc-erro', 'Erro ao salvar: ' + sanitize(e.message), 'erro');
+    }
+}
+
+// Apaga guardando antes uma copia em `auditoria` (quem, quando e o conteudo).
+// Copia e exclusao vao no mesmo lote: sem o registro, nada e apagado.
+async function finApagarComRegistro(colecao, itens) {
+    for (let i = 0; i < itens.length; i += 200) {
+        const parte = itens.slice(i, i + 200), batch = FIN.db.batch();
+        batch.set(FIN.db.collection('auditoria').doc(), {
+            colecao: colecao, itens: parte,
+            excluidoPor: FIN.auth.currentUser.email,
+            excluidoEm: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        parte.forEach(x => batch.delete(FIN.db.collection(colecao).doc(x.id)));
+        await batch.commit();
+    }
+}
+
+async function finApagar(colecao, itens) {
+    try {
+        await finApagarComRegistro(colecao, itens);
+        return true;
+    } catch (e) {
+        alert('Não excluiu: ' + e.message + '\nSe for falta de permissão, publique as regras novas do Firestore (coleção auditoria).');
+        return false;
     }
 }
 
 async function finExcluirLancamento(id) {
     if (!finRequire()) return;
     if (!confirm('Excluir este lançamento?')) return;
-    await FIN.db.collection('lancamentos').doc(id).delete();
-    await finLoadAno();
+    if (await finApagar('lancamentos', FIN.lancamentos.filter(l => l.id === id))) await finLoadAno();
 }
 
 // ---------- CONTA GARANTIDA ----------
@@ -1854,7 +1959,7 @@ async function finLoadGarantia() {
         finMsg('fin-gar-erro', '');
     } catch (e) {
         FIN.garantia = [];
-        finMsg('fin-gar-erro', 'Sem permissão para ler contaGarantida (libere a coleção nas regras do Firestore): ' + e.message, 'alerta');
+        finMsg('fin-gar-erro', 'Sem permissão para ler contaGarantida (libere a coleção nas regras do Firestore): ' + sanitize(e.message), 'alerta');
     }
 }
 
@@ -1870,7 +1975,7 @@ async function finSalvarGarantiaInicial() {
         }, { merge: true });
         finMsg('fin-gar-erro', '');
     } catch (e) {
-        finMsg('fin-gar-erro', 'Não salvou o saldo inicial: ' + e.message, 'erro');
+        finMsg('fin-gar-erro', 'Não salvou o saldo inicial: ' + sanitize(e.message), 'erro');
     }
     finRenderGarantia();
     finRenderFluxo();
@@ -1899,14 +2004,13 @@ async function finSalvarGarantia() {
         if (ano !== FIN.ano) finSetAno(ano); else await finLoadAno();
         document.getElementById('fin-gar-saldo').focus();
     } catch (e) {
-        finMsg('fin-gar-erro', 'Erro ao salvar: ' + e.message, 'erro');
+        finMsg('fin-gar-erro', 'Erro ao salvar: ' + sanitize(e.message), 'erro');
     }
 }
 
 async function finExcluirGarantia(id) {
     if (!finRequire() || !confirm('Excluir este registro?')) return;
-    await FIN.db.collection('contaGarantida').doc(id).delete();
-    await finLoadAno();
+    if (await finApagar('contaGarantida', FIN.garantia.filter(r => r.id === id))) await finLoadAno();
 }
 
 function finRenderGarantia() {
@@ -1984,18 +2088,29 @@ async function finGarImportGravar() {
         document.getElementById('fin-gar-import-btn').classList.add('hidden');
         await finLoadAno();
     } catch (e) {
-        finMsg('fin-gar-import-status', 'Erro ao gravar (regras do Firestore liberam contaGarantida e configFinanceiro?): ' + e.message, 'erro');
+        finMsg('fin-gar-import-status', 'Erro ao gravar (regras do Firestore liberam contaGarantida e configFinanceiro?): ' + sanitize(e.message), 'erro');
     }
 }
 
 // ---------- FLUXO DE CAIXA MENSAL ----------
 const finFluxoAbertos = new Set();
 
+// Realizados e, se a caixa estiver marcada, os previstos ainda em aberto.
+function finLancamentosDoFluxo() {
+    const sep = prevSeparar(FIN.lancamentos);
+    const incluir = document.getElementById('fin-fluxo-previstos').checked;
+    return { lista: incluir ? sep.realizados.concat(sep.abertos) : sep.realizados, previstos: incluir ? sep.abertos.length : 0 };
+}
+
 function finRenderFluxo() {
     const head = document.getElementById('fin-fluxo-head');
     const body = document.getElementById('fin-fluxo-body');
     if (!head || !body) return;
-    const f = finFluxoMensal(FIN.lancamentos, FIN.saldoInicial);
+    const dados = finLancamentosDoFluxo();
+    const f = finFluxoMensal(dados.lista, FIN.saldoInicial);
+    const aviso = document.getElementById('fin-fluxo-aviso');
+    aviso.classList.toggle('hidden', !dados.previstos);
+    aviso.innerText = `Projeção: inclui ${dados.previstos} previsto(s) ainda sem baixa. Desmarque "Incluir previstos" para ver só o realizado.`;
     const th = 'px-3 py-2 text-right whitespace-nowrap';
     head.innerHTML = `<tr><th class="px-3 py-2 min-w-[18rem]">Conta</th>`
         + FIN_MESES.map(m => `<th class="${th}">${m}</th>`).join('') + `<th class="${th}">Ano</th></tr>`;
@@ -2054,7 +2169,7 @@ function finFluxoToggle(gi) {
 }
 
 function finFluxoToggleTudo() {
-    const n = finFluxoMensal(FIN.lancamentos, FIN.saldoInicial).grupos.length;
+    const n = finFluxoMensal(finLancamentosDoFluxo().lista, FIN.saldoInicial).grupos.length;
     if (finFluxoAbertos.size) finFluxoAbertos.clear();
     else for (let i = 0; i < n; i++) finFluxoAbertos.add(i);
     finRenderFluxo();
@@ -2075,7 +2190,7 @@ function finFluxoAbrirConta(codigo, mes) {
 }
 
 function finExportFluxo() {
-    const f = finFluxoMensal(FIN.lancamentos, FIN.saldoInicial);
+    const f = finFluxoMensal(finLancamentosDoFluxo().lista, FIN.saldoInicial);
     const linha = (rot, v) => [rot].concat(v, v.reduce((a, b) => a + b, 0));
     const r = f.resumo;
     const aoa = [['Conta'].concat(FIN_MESES, 'Ano'),
@@ -2092,7 +2207,7 @@ function finExportFluxo() {
     });
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Fluxo ' + FIN.ano);
-    XLSX.writeFile(wb, `Fluxo_de_Caixa_${FIN.ano}.xlsx`);
+    XLSX.writeFile(wb, `Fluxo_de_Caixa_${FIN.ano}${finLancamentosDoFluxo().previstos ? '_projecao' : ''}.xlsx`);
 }
 
 // ---------- IMPORTAÇÃO / CONCILIAÇÃO ----------
@@ -2216,21 +2331,6 @@ function finImportGrupos(linhas) {
     return grupos;
 }
 
-// Correcoes de grafia informadas pela gerencia, aplicadas como padrao na tela
-// (o usuario pode desfazer em qualquer linha pelo seletor "juntar em").
-// A chave e o nome-base normalizado; o valor, o nome-base final.
-const FIN_CORRECOES_NOME = {
-    'marina gusmao': 'mariana gusmao',        // Marina Gusmao nao existe
-    'mariana lealgjs': 'mariana leal',        // faltou o espaco antes de GJS
-    'carolina': 'carolina bitencourt',
-    'carolina monteiro': 'carolina bitencourt',
-    'ricardo mota': 'ricardo',                // fusao no sentido inverso
-    'ricardo oliveira': 'ricardo',
-    'mariana': 'mariana leal',                // contrato Fink/FK e o mesmo o ano todo
-    'marina': 'marina baltar'
-    // Roberta Almeida e Roberta Pontes sao advogadas distintas: nao fundir.
-};
-
 // Detecta grafias da mesma pessoa: "bruna" dentro de "bruna aquino". Compara
 // por palavra inteira, para "ana" nao casar com "anastacia".
 function finSugestoesFusao(grupos) {
@@ -2283,10 +2383,6 @@ function finVinculoIniciar(linhas) {
     // A fusao decidida vence a automatica; desfaz o sentido oposto, que formaria ciclo
     // ("ricardo" -> "ricardo mota" contra "ricardo mota" -> "ricardo") e nao juntaria ninguem.
     const fixar = (de, para) => { if (buf.fusoes[para] === de) delete buf.fusoes[para]; buf.fusoes[de] = para; };
-    // As correcoes conhecidas vencem a sugestao automatica.
-    Object.keys(FIN_CORRECOES_NOME).forEach(k => {
-        if (grupos[k] && grupos[FIN_CORRECOES_NOME[k]]) fixar(k, FIN_CORRECOES_NOME[k]);
-    });
     // Decisoes manuais de imports anteriores vencem tudo (uma vez so por nome).
     const salvas = finFusoesSalvas();
     Object.keys(salvas).forEach(k => {
@@ -2420,13 +2516,19 @@ function finImportRenderConciliacao() {
 
 // Fusao manual em qualquer direcao (inclusive nome completo dentro do curto,
 // ex. "Ricardo Mota" -> "Ricardo"), que a sugestao automatica nao cobre.
+// As decisoes ficam em configFinanceiro/nomes, iguais para todos os usuarios;
+// as antigas, so deste navegador, continuam valendo.
 const FIN_FUSOES_KEY = 'fin-fusoes-v1';
 function finFusoesSalvas() {
-    try { return JSON.parse(localStorage.getItem(FIN_FUSOES_KEY)) || {}; } catch (e) { return {}; }
+    let local = {};
+    try { local = JSON.parse(localStorage.getItem(FIN_FUSOES_KEY)) || {}; } catch (e) { /* sem storage */ }
+    return Object.assign(local, FIN.fusoes);
 }
 // destino '' = "decidi nao fundir"; lembrado para nao voltar a sugestao.
 function finLembrarFusao(origem, destino) {
-    try { const m = finFusoesSalvas(); m[origem] = destino; localStorage.setItem(FIN_FUSOES_KEY, JSON.stringify(m)); } catch (e) { /* sem storage: so nao lembra */ }
+    FIN.fusoes[origem] = destino;
+    FIN.db.collection('configFinanceiro').doc('nomes').set({ fusoes: FIN.fusoes }, { merge: true })
+        .catch(e => console.warn('Fusao de nomes nao salva:', e.message));
 }
 
 function finFundirCom(origem, destino) {
@@ -2517,7 +2619,7 @@ async function finImportGravar() {
         await finLoadAno();
     } catch (e) {
         console.error(e);
-        finMsg('fin-import-status', 'Erro na importação: ' + e.message, 'erro');
+        finMsg('fin-import-status', 'Erro na importação: ' + sanitize(e.message), 'erro');
     }
 }
 
@@ -2525,7 +2627,7 @@ async function finImportGravar() {
 // Lancamentos de parceria/honorario sem parceiro (do ano carregado).
 function finPendentesDeVinculo() {
     return FIN.lancamentos
-        .filter(l => !l.parceiroId && finCategoriaDeParceria(l.categoria))
+        .filter(l => !l.previsto && !l.parceiroId && finCategoriaDeParceria(l.categoria))
         .map(l => ({
             id: l.id, data: l.data, movimento: l.descricao || '', categoria: l.categoria,
             valor: Number(l.valor) || 0, aba: l.importId || 'manual'
@@ -2604,7 +2706,7 @@ async function finVinculoGravar() {
         finMsg('fin-vinculo-status', `Pronto. ${feitas} lançamentos vinculados.`, 'ok');
     } catch (e) {
         console.error(e);
-        finMsg('fin-vinculo-status', 'Erro ao vincular: ' + e.message, 'erro');
+        finMsg('fin-vinculo-status', 'Erro ao vincular: ' + sanitize(e.message), 'erro');
     }
 }
 
@@ -2632,19 +2734,15 @@ async function finRemoverLote(importId) {
     if (!finRequire()) return;
     const alvo = FIN.lancamentos.filter(l => l.importId === importId);
     if (!alvo.length) return;
-    if (!confirm(`Remover o import ${importId}? Serão apagados ${alvo.length} lançamentos. Os parceiros criados nele continuam cadastrados. Não dá para desfazer.`)) return;
+    if (!confirm(`Remover o import ${importId}? Serão apagados ${alvo.length} lançamentos. Os parceiros criados nele continuam cadastrados. Uma cópia fica no registro de exclusões.`)) return;
     finMsg('fin-import-status', 'Removendo… não feche a aba.', 'alerta');
     try {
-        for (let i = 0; i < alvo.length; i += 400) {
-            const batch = FIN.db.batch();
-            alvo.slice(i, i + 400).forEach(l => batch.delete(FIN.db.collection('lancamentos').doc(l.id)));
-            await batch.commit();
-        }
+        await finApagarComRegistro('lancamentos', alvo);
         finMsg('fin-import-status', `Import removido: ${alvo.length} lançamentos apagados.`, 'ok');
         await finLoadAno();
     } catch (e) {
         console.error(e);
-        finMsg('fin-import-status', 'Erro ao remover: ' + e.message, 'erro');
+        finMsg('fin-import-status', 'Erro ao remover: ' + sanitize(e.message), 'erro');
     }
 }
 
@@ -2667,6 +2765,7 @@ function finOnTab(id) {
     finPopulaAnos();
     if (!FIN.parceiros.length && !FIN.lancamentos.length) finLoadAno();
     else { finRenderPainel(); finRenderParceiros(); finPopulaSelects(); finRenderLancamentos(); finRenderFluxo(); finRenderGarantia(); }
+    if (id === 'fin-previsao') { finMsg('prev-status', ''); prevCarregar(); }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -2704,7 +2803,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     finMsg('fin-import-status', '');
                     finImportRender();
                 } catch (err) {
-                    finMsg('fin-import-status', 'Erro ao ler o arquivo: ' + err.message, 'erro');
+                    finMsg('fin-import-status', 'Erro ao ler o arquivo: ' + sanitize(err.message), 'erro');
                 }
             };
             reader.readAsArrayBuffer(file);
@@ -2723,7 +2822,7 @@ switchTab = function(id, el) {
         if (alvo) alvo.classList.remove('hidden');
         document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
         if (el) el.classList.add('active');
-        const titulos = {'fin-painel':'Painel de Parcerias','fin-fluxo':'Fluxo de Caixa','fin-garantia':'Conta Garantida','fin-lancamentos':'Lançamentos','fin-parceiros':'Parceiros','fin-import':'Importar planilha'};
+        const titulos = {'fin-painel':'Painel de Parcerias','fin-fluxo':'Fluxo de Caixa','fin-garantia':'Conta Garantida','fin-lancamentos':'Lançamentos','fin-parceiros':'Parceiros','fin-previsao':'Preparar ano','fin-import':'Importar planilha'};
         const h = document.getElementById('header-title');
         if (h) h.innerText = titulos[id] || 'Financeiro';
         const al = document.getElementById('deadline-alerts');
@@ -2809,6 +2908,7 @@ switchTab = function (id, el) {
 
 </script>
 
+<script src="previsao.js"></script>
 <script src="pauta-core.js"></script>
 <script src="pauta.js"></script>
 <script async id="netlify-rum-container" src="/.netlify/scripts/rum" data-netlify-rum-site-id="63f93596-1423-49de-ba06-29d79407f327" data-netlify-deploy-branch="" data-netlify-deploy-context="production" data-netlify-cwv-token="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzaXRlX2lkIjoiNjNmOTM1OTYtMTQyMy00OWRlLWJhMDYtMjlkNzk0MDdmMzI3IiwiYWNjb3VudF9pZCI6IjY5YzE3ZmVjMTAxYjI1MTQ1MmQ1OTI4OSIsImRlcGxveV9pZCI6IjZhOGMzYzdmMzk3NGExNzM1Y2VkNTNlYSIsImlzc3VlciI6Im5mc2VydmVyIn0.3ms8RTRLeDDNyz-qmJDkrZCiuyYuBI1do-hHT0RU_00"></script>

@@ -217,3 +217,68 @@ test("importacao em lote: linhas convertidas da planilha passam nas regras", asy
   );
   await assertSucceeds(lote.commit());
 });
+
+test("previsto: financeiro cria, da baixa e apaga; quem nao tem o modulo, nao", async () => {
+  const fin = env.authenticatedContext("fin", { email: EMAIL }).firestore();
+  const pauta = env.authenticatedContext("ok", { email: EMAIL }).firestore();
+  const d = {
+    data: "2027-01-10",
+    ano: 2027,
+    mes: 1,
+    valor: 100,
+    tipo: "Saída",
+    categoria: "2.01.008 - Energia Elétrica",
+    descricao: "Luz",
+    parceiroId: null,
+    previsto: true,
+    previstoChave: "x",
+    competencia: "2027-01",
+  };
+  await assertFails(setDoc(doc(pauta, "lancamentos/p1"), d));
+  await assertSucceeds(setDoc(doc(fin, "lancamentos/p1"), d));
+  await assertSucceeds(
+    updateDoc(doc(fin, "lancamentos/p1"), { previsto: false, valor: 95 }),
+  );
+  await assertSucceeds(deleteDoc(doc(fin, "lancamentos/p1")));
+});
+
+test("financeiro: data so em AAAA-MM-DD", async () => {
+  const fin = env.authenticatedContext("fin", { email: EMAIL }).firestore();
+  const l = (data) => ({
+    ...{ data, ano: 2027, mes: 1, valor: 1, tipo: "Saída" },
+    ...{ categoria: "x", parceiroId: null },
+  });
+  const g = (data) => ({ data, ano: 2027, mes: 1, saldo: 1 });
+  await assertFails(setDoc(doc(fin, "lancamentos/a"), l("<img src=x>")));
+  await assertSucceeds(setDoc(doc(fin, "lancamentos/a"), l("2027-01-05")));
+  await assertFails(setDoc(doc(fin, "contaGarantida/<b>"), g("<b>")));
+  await assertSucceeds(
+    setDoc(doc(fin, "contaGarantida/2027-01-05"), g("2027-01-05")),
+  );
+});
+
+test("auditoria: exclusao com copia passa em lote; registro nao muda nem some", async () => {
+  const fin = env.authenticatedContext("fin", { email: EMAIL }).firestore();
+  const pauta = env.authenticatedContext("ok", { email: EMAIL }).firestore();
+  const reg = (extra) => ({
+    colecao: "lancamentos",
+    itens: Array.from({ length: 200 }, (_, i) => ({ id: "l" + i, valor: i })),
+    excluidoPor: EMAIL,
+    excluidoEm: serverTimestamp(),
+    ...extra,
+  });
+  const lote = writeBatch(fin);
+  lote.set(doc(fin, "auditoria/r1"), reg());
+  for (let i = 0; i < 200; i++) lote.delete(doc(fin, "lancamentos/l" + i));
+  await assertSucceeds(lote.commit());
+  await assertFails(deleteDoc(doc(fin, "auditoria/r1")));
+  await assertFails(updateDoc(doc(fin, "auditoria/r1"), { itens: [] }));
+  await assertFails(
+    setDoc(doc(fin, "auditoria/r2"), reg({ excluidoPor: "outro@x" })),
+  );
+  await assertFails(setDoc(doc(pauta, "auditoria/r3"), reg()));
+  await assertFails(getDoc(doc(pauta, "auditoria/r1")));
+  await assertSucceeds(
+    setDoc(doc(fin, "configFinanceiro/nomes"), { fusoes: { a: "b" } }),
+  );
+});

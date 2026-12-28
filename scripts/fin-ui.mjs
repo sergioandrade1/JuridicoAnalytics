@@ -19,7 +19,7 @@ const types = {
 // Firestore em memoria, com a parte da API que o modulo usa.
 const FAKE_FIREBASE = `
 (function () {
-  const store = { parceiros: {}, lancamentos: {}, configFinanceiro: {}, contaGarantida: {} };
+  const store = { parceiros: {}, lancamentos: {}, configFinanceiro: {}, contaGarantida: {}, auditoria: {} };
   let n = 0;
   const snap = (col) => ({ docs: Object.entries(store[col]).map(([id, d]) => ({ id, data: () => d })) });
   const doc = (col, id) => ({
@@ -35,7 +35,7 @@ const FAKE_FIREBASE = `
     doc: (id) => doc(col, id || 'id' + (++n)),
   });
   const user = { email: 'teste@local' };
-  const auth = { currentUser: user, onAuthStateChanged: (cb) => cb(user), signOut: async () => {} };
+  const auth = { currentUser: user, onAuthStateChanged: (cb) => cb(user), signOut: async () => {}, setPersistence: async (p) => { window.__persistencia = p; } };
   const db = {
     collection,
     batch: () => {
@@ -51,7 +51,7 @@ const FAKE_FIREBASE = `
   window.__store = store;
   window.firebase = {
     apps: [], initializeApp() { this.apps.push(1); },
-    auth: () => auth,
+    auth: Object.assign(() => auth, { Auth: { Persistence: { SESSION: 'session' } } }),
     firestore: Object.assign(() => db, { FieldValue: { serverTimestamp: () => 'ts' } }),
   };
 })();`;
@@ -489,6 +489,40 @@ try {
   });
   assert.equal(lote.antes, true);
   assert.deepEqual(lote.restam, ["m1"]);
+  // toda exclusao deixa copia; sem conseguir registrar, nada e apagado
+  const aud = await page.evaluate(async () => {
+    const s = window.__store;
+    const ultimo = Object.values(s.auditoria).pop();
+    const doc = FIN.db.batch;
+    FIN.db.batch = () => ({
+      set() {},
+      delete() {},
+      commit: async () => {
+        throw new Error("sem permissão");
+      },
+    });
+    await finExcluirLancamento("m1");
+    FIN.db.batch = doc;
+    const manteve = "m1" in s.lancamentos;
+    await finExcluirLancamento("m1");
+    return {
+      ids: ultimo.itens.map((x) => [x.id, x.valor]),
+      quem: ultimo.excluidoPor,
+      manteve,
+      apagou: !("m1" in s.lancamentos),
+      ultimo: Object.values(s.auditoria).pop().itens[0].id,
+    };
+  });
+  assert.deepEqual(aud, {
+    ids: [
+      ["a1", 10],
+      ["a2", 20],
+    ],
+    quem: "teste@local",
+    manteve: true,
+    apagou: true,
+    ultimo: "m1",
+  });
   console.log("OK: remover import apaga so o lote");
 
   // 9) Importar Conta Garantida: grava com id = data e rodar de novo nao duplica
@@ -536,6 +570,15 @@ try {
       descricao: evil,
       parceiroId: "p'x",
     };
+    window.__store.lancamentos.dataMa = {
+      data: evil,
+      ano: 2026,
+      mes: 1,
+      valor: 1,
+      tipo: "Saída",
+      categoria: "2.05.002 - Juros",
+      descricao: "data livre",
+    };
     await finLoadAno(2026);
     ["fin-painel", "fin-lancamentos", "fin-parceiros"].forEach((t) =>
       finOnTab(t),
@@ -556,6 +599,24 @@ try {
   assert.equal(xssRes.xss, undefined);
   assert.ok(xssRes.chamados.includes("p'x"), JSON.stringify(xssRes));
   console.log("OK: dados do Firestore escapados no HTML");
+
+  // Senha guardada por versoes antigas some; a sessao vale so para a aba
+  const sessao = await page.evaluate(() => {
+    const k = "juridico_remember_v1";
+    localStorage.setItem(k, JSON.stringify({ email: "a@b", pass: "c2VuaGE=" }));
+    loadSavedCredentials();
+    return {
+      salvo: JSON.parse(localStorage.getItem(k)),
+      senha: document.getElementById("passwordInput").value,
+      persistencia: window.__persistencia,
+    };
+  });
+  assert.deepEqual(sessao, {
+    salvo: { email: "a@b" },
+    senha: "",
+    persistencia: "session",
+  });
+  console.log("OK: senha antiga apagada e sessao por aba");
 
   await page.screenshot({ path: process.env.SHOT ?? "/tmp/fin-lanc.png" });
   const relevantes = erros.filter(

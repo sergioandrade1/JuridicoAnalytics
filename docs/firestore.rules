@@ -41,6 +41,11 @@ service cloud.firestore {
       return podeModulo('pauta');
     }
 
+    // Só AAAA-MM-DD: texto livre aqui apareceria na tela dos outros usuários.
+    function dataValida(d) {
+      return d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
     function TIPOS() {
       return ['Entrada','Saída','Repasse','Recebimento Repasse','Despesa Conta PF','Espécie'];
     }
@@ -70,6 +75,7 @@ service cloud.firestore {
       allow create, update: if podeFinanceiro()
         && request.resource.data.data is string
         && request.resource.data.data == dia
+        && dataValida(dia)
         && request.resource.data.ano is int
         && request.resource.data.ano >= 2000
         && request.resource.data.ano <= 2100
@@ -108,6 +114,7 @@ service cloud.firestore {
         && request.resource.data.mes >= 1
         && request.resource.data.mes <= 12
         && request.resource.data.data is string
+        && dataValida(request.resource.data.data)
         && request.resource.data.categoria is string
         // tipo pode vir vazio na importação de linhas legadas; se vier preenchido,
         // tem que pertencer ao enum.
@@ -117,6 +124,18 @@ service cloud.firestore {
             || exists(/databases/$(database)/documents/parceiros/$(request.resource.data.parceiroId)));
 
       allow delete: if podeFinanceiro();
+    }
+
+    // Registro de exclusões do financeiro: só acrescenta, ninguém altera ou apaga.
+    match /auditoria/{id} {
+      allow read: if podeFinanceiro();
+      allow create: if podeFinanceiro()
+        && request.resource.data.keys().hasOnly(['colecao', 'itens', 'excluidoPor', 'excluidoEm'])
+        && request.resource.data.colecao in ['lancamentos', 'parceiros', 'contaGarantida']
+        && request.resource.data.itens is list
+        && request.resource.data.excluidoPor == request.auth.token.email
+        && request.resource.data.excluidoEm == request.time;
+      allow update, delete: if false;
     }
 
     // ---------------------------------------------------------------

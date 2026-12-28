@@ -5,12 +5,15 @@
 - `fin-core.js`: regras puras do financeiro (plano de contas real, tipo pela conta, sinal, saldo corrente Fluxo de Caixa Mensal e Conta Garantida), testadas em Node. Para mudar uma conta, edite `FIN_PLANO`.
 - `pauta-core.js`: regras puras da Pauta de Audiencias (listas, validacao, filtros, janelas, grade do mes), testadas em Node.
 - `pauta.js`: tela da Pauta (abas `pau-*`, formulario, Firestore). Carrega depois do script inline: reaproveita `finInitFirebase`/`FIN` e embrulha `switchTab`.
+- `previsao-core.js` / `previsao.js`: regras puras e tela da aba Preparar ano (previstos do financeiro).
 - `style.css`: estilos complementares ao Tailwind.
-- Dados: planilha importada em `localStorage` (`juridico_data_v10`); financeiro em Firestore.
-- Deploy: Netlify (`publish="."`), cache `no-cache` em `_headers`.
+- Dados: planilha importada em `sessionStorage` (`juridico_data_v10`, some ao fechar a aba); financeiro em Firestore.
+- Sessao: Firebase Auth com persistencia `SESSION` (cada aba pede login; fechar encerra). "Lembrar e-mail" nunca guarda a senha; a guardada por versoes antigas e apagada ao abrir o site.
+- Deploy: Netlify publica `dist/`, criada pelo comando do `netlify.toml` copiando so os arquivos do app (`index.html`, `*.js` da raiz, `style.css`, imagens e `_headers`). Cache e cabecalhos de seguranca em `_headers`.
+- Nomes de pessoas e clientes nao ficam no codigo (o arquivo e publico): sugestoes da Pauta saem das audiencias e as grafias juntadas ficam em `configFinanceiro/nomes`.
 
 ## Riscos conhecidos
-- Bibliotecas CDN sem versao fixa (`chart.js`, `@emailjs/browser@4`, `cdn.tailwindcss.com`).
+- CDN com versao fixa; `chart.js` e `@emailjs/browser` com `integrity`. Tailwind, SheetJS e Firebase sem `integrity`. O CSP nao restringe `script-src`, porque a pagina usa scripts e `onclick` inline.
 - Protecao de dominio/iframe so no cliente: nao e controle de seguranca.
 - `showSendStatus` e chamada em `app.js` e nao esta definida (envio de e-mail falha nesses ramos).
 - Arquivos acima da referencia de 350 linhas.
@@ -21,6 +24,17 @@ Saldo corrente: só Entrada soma e Saída subtrai (Repasse, Despesa Conta PF, Re
 
 ## Financeiro: Fluxo de Caixa
 Aba "Fluxo de Caixa": conta × mês calculado de `finFluxoMensal`. Casa a conta pelo código (texto antes de " - "); cada linha soma só os tipos que a planilha soma (1.01–1.03 Entrada; 1.04 Espécie; 2.* Saída e Recebimento Repasse). Contas fora do plano ou tipos incompatíveis (ex.: vazio, Despesa Conta PF) aparecem em "Fora do plano / tipo incompatível", fora dos totais. O saldo corrente da lista só move com Entrada e Saída, como na planilha. Clique numa célula abre Lançamentos filtrado por conta e mês.
+
+## Financeiro: previstos e virada do ano
+Previsto e um documento de `lancamentos` com `previsto: true` (sem o campo = realizado, como todo o historico). Nao move o saldo atual nem entra no Painel de Parcerias ou no aviso de vinculo. Em Lancamentos aparece com selo e soma no "Saldo projetado"; no Fluxo entra enquanto "Incluir previstos" estiver marcado.
+
+- **Preparar ano** (`prevClassificar`): compara os meses do ano anterior, conta por conta, e separa em **fixa** (80%+ dos meses desde que comecou, valor estavel ou com poucos reajustes; sugere o ultimo valor), **variavel** (mesma presenca, valor muda; sugere a media), **confira** (parcelada, so 2 meses, com falhas ou de natureza avulsa como exito e 13o) e **nao fixa** (solta ou encerrada). So as duas primeiras vem marcadas. Parcelada vai ate a ultima parcela e continua a numeracao. O texto ignora mes, data, nota e parcela. `prevGerar` pula o mes que ja tem a conta, entao gerar de novo nao duplica. O lote tem `importId` `previsao_{ano}_...` e pode ser desfeito em "Remover import".
+- **Exclusoes**: apagar lancamento, import, parceiro ou registro da Conta Garantida grava antes, no mesmo lote, uma copia em `auditoria` (`finApagarComRegistro`). A colecao so aceita acrescimo. **Publique as regras antes do site**: sem elas, nenhuma exclusao funciona. As regras nao obrigam o registro; ele cobre o uso pela tela.
+- **Baixa**: o botao de check abre o previsto para conferir data e valor; ao salvar vira realizado, sai do lote e guarda a `competencia` original.
+- **Planilha importada**: `prevSeparar` cobre o previsto quando ha um realizado da mesma conta no mes (mesmo movimento, parceiro ou valor); o previsto fica com selo "ja lancado" e sai da projecao. Nao de baixa E importe a mesma conta: seriam dois realizados.
+- **Saldo inicial**: o botao da aba grava o saldo final do ano anterior (e o devedor da Conta Garantida) em `configFinanceiro/{ano}`; repetir se o ano anterior mudar.
+
+As regras do Firestore ja aceitam os campos novos (`lancamentos` nao restringe chaves).
 
 ## Financeiro: Conta Garantida
 Coleção `contaGarantida` (um registro por dia: data, ano, mes, saldo, obs) e `garantiaInicial` em `configFinanceiro/{ano}`. O id do documento é a data (AAAA-MM-DD): salvar na mesma data corrige o registro, mesmo entre usuários. Redução do mês = saldo do mês anterior − saldo do mês (só quando os dois meses têm registro); o saldo do mês alimenta a linha "Saldo pendente conta garantida" do Fluxo. **As regras do Firestore precisam liberar `configFinanceiro` e `contaGarantida`.**
@@ -34,12 +48,12 @@ Os lançamentos de Parceria Jurídica (2.02.001) e Honorários Fixos (2.02.002) 
 
 **As regras do Firestore precisam aceitar `lancamentos` de parceria com `parceiroId` nulo (import) e `update` de `parceiroId`/`parceiroNome` (vínculo).** As regras não estão no repositório; confira no console do Firebase antes de usar em produção.
 
-As decisões de fusão (juntar em / caixinhas) ficam em `localStorage` (`fin-fusoes-v1`) e são reaplicadas nos próximos vínculos; "não fundir" também é lembrado.
+As decisões de fusão (juntar em / caixinhas) ficam em `configFinanceiro/nomes` (`fusoes`), iguais para todos, e são reaplicadas nos próximos vínculos; "não fundir" também é lembrado. As antigas, em `localStorage` (`fin-fusoes-v1`), continuam valendo naquele navegador.
 
 Após gravar, a aba Importar planilha lista os imports do ano carregado (`importId`) com "Remover import" (`finRemoverLote`): apaga só os lançamentos do lote, em batches de 400; parceiros criados no import permanecem. Depende de as regras do Firestore permitirem `delete` em `lancamentos`.
 
 ## Pauta de Audiencias
-Colecao `audiencias` no Firestore, um documento por audiencia: `processo, reclamante, reclamada, vara, uf, data (AAAA-MM-DD), hora (HH:MM), tipo, modalidade, local, status, advogado, prioridade, obs, criadoPor, atualizadoPor, atualizadoEm`. Listas de advogados, varas e empresas ficam em `pauta-core.js` (sugestao; o campo aceita texto livre). **Regras do Firestore:** arquivo completo em `docs/firestore.rules` (copia do console, com o bloco `audiencias`). Acesso exige `"pauta"` em `modulos` do documento `/usuarios/{uid}`, como `"financeiro"` no financeiro. Testes das regras no emulador: `scripts/rules.emu.mjs` (`npm run test:rules`, configurado em `firebase.json`). Limites de tamanho de texto em `PAU_MAX` (`pauta-core.js`) iguais aos de `pauValida` nas regras. Teste de interface: `scripts/pauta-ui.mjs` (incluido em `npm run test:ui`).
+Colecao `audiencias` no Firestore, um documento por audiencia: `processo, reclamante, reclamada, vara, uf, data (AAAA-MM-DD), hora (HH:MM), tipo, modalidade, local, status, advogado, prioridade, obs, criadoPor, atualizadoPor, atualizadoEm`. A lista de varas fica em `pauta-core.js`; advogados e empresas vem das audiencias (`pauNomes`) (sugestao; o campo aceita texto livre). **Regras do Firestore:** arquivo completo em `docs/firestore.rules` (copia do console, com o bloco `audiencias`). Acesso exige `"pauta"` em `modulos` do documento `/usuarios/{uid}`, como `"financeiro"` no financeiro. Testes das regras no emulador: `scripts/rules.emu.mjs` (`npm run test:rules`, configurado em `firebase.json`). Limites de tamanho de texto em `PAU_MAX` (`pauta-core.js`) iguais aos de `pauValida` nas regras. Teste de interface: `scripts/pauta-ui.mjs` (incluido em `npm run test:ui`).
 
 ### Pauta: importacao da planilha semanal
 `pauImportarPlanilha` (`pauta-core.js`) le o layout da pauta do escritorio: cada aba e uma semana; cada dia tem o cabecalho "Nº Processo | Vara | horário | Empresa | Data | Tipo | Advogado" e as colunas seguintes, sem titulo, trazem anotacoes. Conversoes:
