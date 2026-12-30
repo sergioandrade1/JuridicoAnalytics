@@ -41,12 +41,12 @@ function finContaCombinaTipo(conta, tipo) {
     return codigo.indexOf('2.') === 0;
 }
 
-// Efeito do tipo no saldo corrente. Como na planilha, so Entrada (+) e Saida (-)
-// movimentam o saldo; Repasse, Despesa Conta PF, Recebimento Repasse e Especie
-// sao pernas de controle e ficam fora (0).
+// Efeito do tipo no saldo corrente. Como na planilha, Entrada soma; Saida e
+// Recebimento Repasse subtraem; Repasse, Despesa Conta PF e Especie sao so
+// controle e ficam fora (0).
 function finSinal(tipo) {
     if (tipo === 'Entrada') return 1;
-    if (tipo === 'Saída') return -1;
+    if (tipo === 'Saída' || tipo === 'Recebimento Repasse') return -1;
     return 0;
 }
 

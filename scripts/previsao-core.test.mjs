@@ -179,3 +179,22 @@ test("separar: realizado importado cobre o previsto do mes, um para um", () => {
     ["p-Luz-2"],
   );
 });
+
+test("conta garantida: entrada e amortizacao ficam juntas em Confira", () => {
+  const doze = (tipo, categoria, descricao) =>
+    Array.from({ length: 12 }, (_, i) => ({
+      data: `2026-${String(i + 1).padStart(2, "0")}-10`,
+      ...{ ano: 2026, mes: i + 1, valor: 1000, tipo, categoria, descricao },
+    }));
+  const r = prevRecorrentes([
+    ...doze("Entrada", "1.02.03 - Conta Garantida", "Conta garantida"),
+    ...doze("Saída", "2.05.004 - Amortização", "Amortização conta garantida"),
+  ]);
+  assert.deepEqual(
+    r.map((l) => [l.grupo, l.sugerido]),
+    [
+      ["confira", false],
+      ["confira", false],
+    ],
+  );
+});

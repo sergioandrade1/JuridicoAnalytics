@@ -2,10 +2,10 @@
 // contas que se repetiram no ano anterior. Regras puras em previsao-core.js.
 // Carrega depois do script inline do index.html (usa FIN e os helpers fin*).
 /* global FIN, finRequire, finInitFirebase, finMsg, finBRL, finSetAno, finParceiroById, finLotesPorParceiro, finLoadParceiros,
-   finCalcSaldos, finGarantiaResumo, sanitize, FIN_MESES, prevRecorrentes, prevGerar */
+   finCalcSaldos, sanitize, FIN_MESES, prevRecorrentes, prevGerar */
 /* exported prevCarregar, prevMarcarGrupo, prevAbrirNaoFixas, prevMudar, prevGravar, prevSalvarSaldos */
 
-const PREV = { ano: null, linhas: [], existentes: [], saldo: 0, garantia: 0, temGarantia: false, pedido: 0, verNaoFixas: false };
+const PREV = { ano: null, linhas: [], existentes: [], saldo: 0, pedido: 0, verNaoFixas: false };
 const PREV_GRUPOS = {
     fixa: ['bg-emerald-600', 'Fixa', 'vem todo mês, com valor igual ou quase'],
     variavel: ['bg-sky-700', 'Fixa com valor variável', 'vem todo mês, mas o valor muda; sugerimos a média'],
@@ -35,8 +35,8 @@ async function prevCarregar() {
     document.getElementById('prev-saldos-btn').disabled = true;
     try {
         if (!FIN.parceiros.length) await finLoadParceiros();
-        const [antigos, existentes, garantia, cfgBase, cfgAno] = await Promise.all([
-            ler('lancamentos', base), ler('lancamentos', ano), ler('contaGarantida', base), cfg(base), cfg(ano)]);
+        const [antigos, existentes, cfgBase, cfgAno] = await Promise.all([
+            ler('lancamentos', base), ler('lancamentos', ano), cfg(base), cfg(ano)]);
         if (pedido !== PREV.pedido) return; // o ano mudou enquanto carregava
         // Recarregar o mesmo ano mantem o que a pessoa ja ajustou na lista.
         const mexidas = {};
@@ -50,12 +50,9 @@ async function prevCarregar() {
             return Object.assign(r, { marcada: r.sugerido && !(p && p.ativo === false), de: 1 }, mexidas[r.chave]);
         });
         PREV.saldo = finCalcSaldos(antigos.filter(l => !l.previsto), cfgBase.saldoInicial).saldoFinal;
-        PREV.temGarantia = garantia.length > 0 || !!cfgBase.garantiaInicial;
-        PREV.garantia = finGarantiaResumo(garantia, cfgBase.garantiaInicial).atual;
         const atualTxt = v => v == null ? 'ainda não informado' : finBRL(v);
         document.getElementById('prev-saldos').innerHTML =
-            `Saldo final de ${base}: <b>${finBRL(PREV.saldo)}</b> · inicial de ${ano} hoje: ${atualTxt(cfgAno.saldoInicial)}`
-            + (PREV.temGarantia ? `<br>Conta garantida no fim de ${base}: <b>${finBRL(PREV.garantia)}</b> · inicial de ${ano} hoje: ${atualTxt(cfgAno.garantiaInicial)}` : '');
+            `Saldo final de ${base}: <b>${finBRL(PREV.saldo)}</b> · inicial de ${ano} hoje: ${atualTxt(cfgAno.saldoInicial)}`;
         document.getElementById('prev-saldos-btn').innerText = `Usar como saldo inicial de ${ano}`;
         document.getElementById('prev-saldos-btn').disabled = !antigos.length;
         prevRender();
@@ -184,10 +181,10 @@ async function prevGravar() {
 async function prevSalvarSaldos() {
     if (!finRequire()) return;
     const ano = PREV.ano;
-    if (!confirm(`Gravar ${finBRL(PREV.saldo)} como saldo inicial de ${ano}${PREV.temGarantia ? ` e ${finBRL(PREV.garantia)} como devedor inicial da conta garantida` : ''}? Substitui o valor atual.`)) return;
+    if (!confirm(`Gravar ${finBRL(PREV.saldo)} como saldo inicial de ${ano}? Substitui o valor atual.`)) return;
     try {
         await FIN.db.collection('configFinanceiro').doc(String(ano)).set(Object.assign(
-            { saldoInicial: PREV.saldo }, PREV.temGarantia ? { garantiaInicial: PREV.garantia } : {}, prevAssinatura()), { merge: true });
+            { saldoInicial: PREV.saldo }, prevAssinatura()), { merge: true });
         finMsg('prev-status', `Saldo inicial de ${ano} gravado. Se lançar mais alguma coisa em ${ano - 1}, clique de novo para atualizar.`, 'ok');
         finSetAno(ano);
         await prevCarregar();

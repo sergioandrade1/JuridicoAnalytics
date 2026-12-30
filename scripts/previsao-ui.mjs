@@ -155,13 +155,14 @@ try {
   );
 
   // 2) Saldo inicial: 100 + 3 x (1000 + 5 - 200 - 300) = 1615
+  // O devedor da conta garantida (50 em 2026) nao vai junto.
   await page.evaluate(() => prevSalvarSaldos());
   assert.deepEqual(
     await page.evaluate(() => {
       const c = window.__store.configFinanceiro["2027"];
-      return [c.saldoInicial, c.garantiaInicial];
+      return [c.saldoInicial, "garantiaInicial" in c];
     }),
-    [1615, 50],
+    [1615, false],
   );
 
   assert.equal(

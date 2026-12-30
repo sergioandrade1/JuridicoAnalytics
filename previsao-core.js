@@ -2,8 +2,10 @@
 // Previsto = lancamento com `previsto: true`: ainda nao passou pelo banco, entao
 // nao move o saldo atual nem entra no Painel de Parcerias.
 
-// Contas de natureza avulsa: mesmo vindo todo mes, ficam em "Confira".
-const PREV_NAO_FIXAS = ['1.01.02', '1.01.03', '1.01.06', '1.02.', '1.03.', '2.04.001', '2.04.006', '2.04.009', '2.07.', '2.08.'];
+// Contas de natureza avulsa: mesmo vindo todo mes, ficam em "Confira". A conta
+// garantida vai inteira para la: a entrada (1.02.03) e a amortizacao (2.05.004)
+// so fazem sentido juntas; marcar uma sem a outra distorce a projecao.
+const PREV_NAO_FIXAS = ['1.01.02', '1.01.03', '1.01.06', '1.02.', '1.03.', '2.04.001', '2.04.006', '2.04.009', '2.05.004', '2.07.', '2.08.'];
 const PREV_MES_TXT = '(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)';
 
 function prevCodigo(categoria) { return String(categoria || '').split(' - ')[0].trim(); }
