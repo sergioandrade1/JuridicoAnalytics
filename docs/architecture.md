@@ -20,13 +20,13 @@
 
 ## Financeiro: saldo inicial
 Guardado em `configFinanceiro/{ano}` no Firestore. Se as regras ainda não liberam essa coleção, a tela avisa (Lançamentos e Fluxo) e os saldos partem de zero; nada é guardado no navegador, para todos os usuários verem o mesmo número.
-Saldo corrente: só Entrada soma e Saída subtrai (Repasse, Despesa Conta PF, Recebimento Repasse e Espécie não movem o saldo).
+Saldo corrente: Entrada soma; Saída e Recebimento Repasse subtraem, como na planilha (Repasse, Despesa Conta PF e Espécie não movem o saldo).
 
 ## Financeiro: formulário de lançamento
 O tipo filtra as contas (`finContaCombinaTipo`): Entrada mostra 1.*; Espécie, 1.04; os demais, 2.*. Sem tipo, aparecem todas e a conta escolhida preenche o tipo. A conta 1.04 (recebimento em espécie) sempre muda o tipo para Espécie, inclusive ao abrir para edição um lançamento antigo gravado como Entrada: é só registro e não move o saldo, como na planilha. Ao editar, conta antiga fora do plano ou incompatível continua selecionada, com aviso.
 
 ## Financeiro: Fluxo de Caixa
-Aba "Fluxo de Caixa": conta × mês calculado de `finFluxoMensal`. Casa a conta pelo código (texto antes de " - "); cada linha soma só os tipos que a planilha soma (1.01–1.03 Entrada; 1.04 Espécie; 2.* Saída e Recebimento Repasse). Contas fora do plano ou tipos incompatíveis (ex.: vazio, Despesa Conta PF) aparecem em "Fora do plano / tipo incompatível", fora dos totais. O saldo corrente da lista só move com Entrada e Saída, como na planilha. Clique numa célula abre Lançamentos filtrado por conta e mês.
+Aba "Fluxo de Caixa": conta × mês calculado de `finFluxoMensal`. Casa a conta pelo código (texto antes de " - "); cada linha soma só os tipos que a planilha soma (1.01–1.03 Entrada; 1.04 Espécie; 2.* Saída e Recebimento Repasse). Contas fora do plano ou tipos incompatíveis (ex.: vazio, Despesa Conta PF) aparecem em "Fora do plano / tipo incompatível", fora dos totais. O saldo corrente da lista move com Entrada, Saída e Recebimento Repasse, como na planilha. Clique numa célula abre Lançamentos filtrado por conta e mês.
 
 ## Financeiro: previstos e virada do ano
 Previsto e um documento de `lancamentos` com `previsto: true` (sem o campo = realizado, como todo o historico). Nao move o saldo atual nem entra no Painel de Parcerias ou no aviso de vinculo. Em Lancamentos aparece com selo e soma no "Saldo projetado"; no Fluxo entra enquanto "Incluir previstos" estiver marcado.
@@ -35,7 +35,7 @@ Previsto e um documento de `lancamentos` com `previsto: true` (sem o campo = rea
 - **Exclusoes**: apagar lancamento, import, parceiro ou registro da Conta Garantida grava antes, no mesmo lote, uma copia em `auditoria` (`finApagarComRegistro`). A colecao so aceita acrescimo. **Publique as regras antes do site**: sem elas, nenhuma exclusao funciona. As regras nao obrigam o registro; ele cobre o uso pela tela.
 - **Baixa**: o botao de check abre o previsto para conferir data e valor; ao salvar vira realizado, sai do lote e guarda a `competencia` original.
 - **Planilha importada**: `prevSeparar` cobre o previsto quando ha um realizado da mesma conta no mes (mesmo movimento, parceiro ou valor); o previsto fica com selo "ja lancado" e sai da projecao. Nao de baixa E importe a mesma conta: seriam dois realizados.
-- **Saldo inicial**: o botao da aba grava o saldo final do ano anterior (e o devedor da Conta Garantida) em `configFinanceiro/{ano}`; repetir se o ano anterior mudar.
+- **Saldo inicial**: o botao da aba grava o saldo final do ano anterior em `configFinanceiro/{ano}`; repetir se o ano anterior mudar. O devedor inicial da Conta Garantida não vai junto: é digitado na aba dela, porque o último registro pode estar desatualizado. Na lista, a entrada (1.02.03) e a amortização (2.05.004) da conta garantida ficam as duas em "Confira", desmarcadas.
 
 As regras do Firestore ja aceitam os campos novos (`lancamentos` nao restringe chaves).
 

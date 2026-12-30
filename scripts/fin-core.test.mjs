@@ -24,14 +24,9 @@ test("tipo vem do codigo da conta", () => {
 test("sinal do saldo por tipo", () => {
   assert.equal(finSinal("Entrada"), 1);
   assert.equal(finSinal("Saída"), -1);
-  // como na planilha, so Entrada e Saida movimentam o saldo
-  for (const t of [
-    "Repasse",
-    "Despesa Conta PF",
-    "Recebimento Repasse",
-    "Espécie",
-    "",
-  ]) {
+  assert.equal(finSinal("Recebimento Repasse"), -1);
+  // como na planilha, os outros tipos nao movimentam o saldo
+  for (const t of ["Repasse", "Despesa Conta PF", "Espécie", ""]) {
     assert.equal(finSinal(t), 0, t);
   }
   assert.equal(finSinal(""), 0);
@@ -189,14 +184,15 @@ test("fluxo soma so os tipos que a planilha soma em cada conta", () => {
   assert.equal(esp.valores[0], 5000);
 });
 
-test("saldo corrente ignora Repasse, Despesa Conta PF e Recebimento Repasse", () => {
+test("saldo corrente desconta Recebimento Repasse e ignora Repasse e Despesa Conta PF", () => {
   const l = [
     { id: "1", data: "2026-01-05", tipo: "Entrada", valor: 100 },
     { id: "2", data: "2026-01-05", tipo: "Despesa Conta PF", valor: 1518 },
     { id: "3", data: "2026-01-05", tipo: "Recebimento Repasse", valor: 40 },
     { id: "4", data: "2026-01-05", tipo: "Saída", valor: 10 },
+    { id: "5", data: "2026-01-05", tipo: "Repasse", valor: 7 },
   ];
-  assert.equal(finCalcSaldos(l, 0).saldoFinal, 90);
+  assert.equal(finCalcSaldos(l, 0).saldoFinal, 50);
 });
 
 test("importa a aba Controle Conta Garantida (datas em texto e Date, ultima vence)", () => {
